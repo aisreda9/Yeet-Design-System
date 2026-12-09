@@ -15,6 +15,9 @@ public struct YeetPagerLook: Identifiable {
     /// Сплошная заливка плитки вместо `cardBg` с точками (белый холст образа у приложения, как у `YeetOutfitThumbnail`, #30).
     /// С заливкой плитка получает обводку 1 pt `borderSubtle`, чтобы белое не сливалось с фоном экрана. `nil` — точечный фон. Для светлого холста в тёмной теме задайте `media` `.environment(\.colorScheme, .light)`.
     public var background: Color?
+    /// Под плиткой ленты (`axis: .horizontal`) — своё на высоту `footerHeight` пейджера, едет вместе с плиткой (кнопка
+    /// «Надену это», Garderob I-0232). Нажимается только у текущего образа; у соседа тап листает к нему. Стопка не рисует.
+    public var footer: AnyView?
 
     public init(id: String, items: [YeetCollageItem], label: String? = nil, name: String? = nil, background: Color? = nil) {
         self.id = id
@@ -28,6 +31,13 @@ public struct YeetPagerLook: Identifiable {
     public init<Media: View>(id: String, label: String? = nil, name: String? = nil, background: Color? = nil, @ViewBuilder media: () -> Media) {
         self.init(id: id, items: [], label: label, name: name, background: background)
         self.media = AnyView(media())
+    }
+
+    /// Тот же образ со своим содержимым под плиткой ленты (см. `footer`).
+    public func footer<Footer: View>(@ViewBuilder _ content: () -> Footer) -> YeetPagerLook {
+        var look = self
+        look.footer = AnyView(content())
+        return look
     }
 }
 
@@ -60,6 +70,7 @@ public struct YeetOutfitPager: View {
     private let axis: Axis
     private let preview: CGFloat
     private let gap: CGFloat
+    private let footerHeight: CGFloat
     private let external: Binding<Int>?
     private let onIndexChange: ((Int) -> Void)?
     private let onClick: ((Int) -> Void)?
@@ -84,6 +95,7 @@ public struct YeetOutfitPager: View {
     /// - Parameters:
     ///   - preview: размер превью соседних образов в стопке: 96 — главная (`1371:36589`), 150 — «Удиви меня» (`1371:42686`).
     ///   - gap: зазор между образами; по умолчанию 20. Лента с карточкой 313 и `gap: 12` — сосед выглядывает на 48 (Garderob I-0231).
+    ///   - footerHeight: только лента — место под плиткой для `YeetPagerLook.footer`; пейджер выше на столько же. По умолчанию 0.
     ///   - weather: слот над левым верхним углом коллажа (`YeetWeatherCard(tilt:)`).
     ///   - stamp: слот у правого нижнего угла (`YeetStamp` «Надеть» / «Сохранить»).
     ///   - skip: слот у левого нижнего угла (`YeetStamp(tone: .secondary)` «Не нравится»).
@@ -98,6 +110,7 @@ public struct YeetOutfitPager: View {
         axis: Axis = .vertical,
         preview: CGFloat = 96,
         gap: CGFloat = YeetOutfitPager.defaultGap,
+        footerHeight: CGFloat = 0,
         index: Binding<Int>,
         onIndexChange: ((Int) -> Void)? = nil,
         onClick: ((Int) -> Void)? = nil,
@@ -113,6 +126,7 @@ public struct YeetOutfitPager: View {
         self.axis = axis
         self.preview = preview
         self.gap = gap
+        self.footerHeight = footerHeight
         self.external = index
         self.onIndexChange = onIndexChange
         self.onClick = onClick
@@ -134,6 +148,7 @@ public struct YeetOutfitPager: View {
         axis: Axis = .vertical,
         preview: CGFloat = 96,
         gap: CGFloat = YeetOutfitPager.defaultGap,
+        footerHeight: CGFloat = 0,
         defaultIndex: Int = 0,
         onIndexChange: ((Int) -> Void)? = nil,
         onClick: ((Int) -> Void)? = nil,
@@ -149,6 +164,7 @@ public struct YeetOutfitPager: View {
         self.axis = axis
         self.preview = preview
         self.gap = gap
+        self.footerHeight = footerHeight
         self.external = nil
         self.onIndexChange = onIndexChange
         self.onClick = onClick
@@ -184,12 +200,15 @@ public struct YeetOutfitPager: View {
     /// Верх текущего коллажа: в стопке под превью + 20.
     private var top: CGFloat { axis == .vertical ? preview + gap : 0 }
 
+    /// Место под плиткой ленты для `footer`; у стопки — 0.
+    var footerSpace: CGFloat { axis == .horizontal ? max(footerHeight, 0) : 0 }
+
     public var body: some View {
         if !looks.isEmpty { pager }
     }
 
     private var pager: some View {
-        YeetPagerSizing(extra: 2 * top) {
+        YeetPagerSizing(extra: 2 * top + footerSpace) {
             GeometryReader { proxy in
                 let side = proxy.size.width
                 ZStack(alignment: .topLeading) {
@@ -197,10 +216,12 @@ public struct YeetOutfitPager: View {
                         // позиции −2…+2 вокруг текущей; при двух образах сосед сверху и снизу — один и тот же образ
                         ForEach(Array((virtual - 2)...(virtual + 2)), id: \.self) { v in
                             lookView(looks[wrap(v)], at: wrap(v), offset: v - virtual, side: side)
+                            footerView(looks[wrap(v)], offset: v - virtual, side: side)
                         }
                     } else {
                         ForEach(Array(looks.enumerated()), id: \.element.id) { k, look in
                             lookView(look, at: k, offset: k - index, side: side)
+                            footerView(look, offset: k - index, side: side)
                         }
                     }
                     if let trailing {
@@ -289,6 +310,33 @@ public struct YeetOutfitPager: View {
                 }
             }
             .accessibilityHidden(!current && !(onTrailing && k == looks.count - 1))
+    }
+
+    /// Содержимое под плиткой ленты: та же позиция по оси, что у плитки (едет с ней под пальцем), под ней на `side`.
+    /// Нажимается только у текущего; у соседа прозрачный слой листает к нему, как тап по его плитке.
+    @ViewBuilder
+    private func footerView(_ look: YeetPagerLook, offset r: Int, side: CGFloat) -> some View {
+        if footerSpace > 0, let footer = look.footer {
+            let place = placement(r, side: side)
+            let current = r == 0
+            let neighbour = abs(r) == 1
+            footer
+                .allowsHitTesting(current)
+                .frame(width: side, height: footerSpace, alignment: .bottom)
+                .overlay {
+                    if neighbour && !disabled {
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture { YeetHaptic.select(); step(r) }
+                            .accessibilityHidden(true)
+                    }
+                }
+                .offset(x: place.x, y: side)
+                .opacity(place.opacity)
+                .zIndex(current ? 1 : 0)
+                .allowsHitTesting(neighbour || current)
+                .accessibilityHidden(!current)
+        }
     }
 
     /// Слайд после образов: та же раскладка, что у образа с индексом `looks.count` (превью снизу, когда соседний),
