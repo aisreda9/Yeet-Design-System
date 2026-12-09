@@ -35,19 +35,13 @@ final class PagerGapTests: XCTestCase {
         XCTAssertEqual(393 - (20 + 325), 48)
     }
 
-    /// Область жеста: стопка — рамка коллажа; лента — плюс сосед с каждой стороны.
-    func test_областьЖеста_стопкаРамка_лентаСоседи() {
-        let r = CGRect(x: 0, y: 0, width: 313, height: 313)
-        XCTAssertEqual(YeetPagerHitShape(axis: .vertical, gap: 20).path(in: r).boundingRect, r)
-        XCTAssertEqual(YeetPagerHitShape(axis: .horizontal, gap: 12).path(in: r).boundingRect,
-                       CGRect(x: -325, y: 0, width: 963, height: 313))
-    }
-
-    /// Проводка: пейджер берёт область жеста из `YeetPagerHitShape`, а не прямоугольник карточки.
-    func test_пейджерБерётОбластьЖеста() throws {
+    /// Область жеста: стопка — рамка коллажа (как было); лента — без формы на весь пейджер, касания ловят плитки,
+    /// в том числе выглядывающий сосед. Дойдёт ли касание до жеста — только на устройстве (XCUITest в пакете нет).
+    func test_областьЖеста_стопкаРамка_лентаПоПлиткам() throws {
         let корень = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let т = try String(contentsOf: корень.appendingPathComponent("Sources/YeetDesignSystem/Organisms/OutfitPager.swift"), encoding: .utf8)
-        XCTAssertTrue(т.contains(".contentShape(YeetPagerHitShape(axis: axis, gap: gap))"))
-        XCTAssertFalse(т.contains("        .contentShape(Rectangle())\n        .modifier(YeetPagerGesture("))
+        XCTAssertTrue(т.contains(".modifier(YeetPagerHitArea(axis: axis))"))
+        XCTAssertTrue(т.contains("if axis == .vertical { content.contentShape(Rectangle()) } else { content }"))
+        XCTAssertFalse(т.contains("        .contentShape(Rectangle())\n        .modifier(YeetPagerGesture("), "лента снова ловит жест только рамкой карточки")
     }
 }

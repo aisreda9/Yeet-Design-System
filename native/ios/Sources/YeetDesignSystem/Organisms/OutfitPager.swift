@@ -215,7 +215,7 @@ public struct YeetOutfitPager: View {
                 .frame(width: side, height: proxy.size.height, alignment: .topLeading)
             }
         }
-        .contentShape(YeetPagerHitShape(axis: axis, gap: gap))
+        .modifier(YeetPagerHitArea(axis: axis))
         .modifier(YeetPagerGesture(axis: axis, enabled: !disabled && count > 1, gesture: pagerDrag))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(label))
@@ -451,13 +451,14 @@ public struct YeetOutfitPager: View {
     }
 }
 
-/// Область жеста и тапов: стопка — рамка коллажа (как было); лента — ещё по соседу с каждой стороны (`side + gap`),
-/// чтобы свайп с выглядывающего соседа листал, а тап по нему переходил к нему.
-struct YeetPagerHitShape: Shape {
+/// Область жеста и тапов. Стопка — рамка коллажа (как было). Лента — без формы на весь пейджер: касания ловят сами
+/// плитки, в том числе выглядывающий сосед за рамкой (свайп с него листает, тап — переходит к нему). Форма на весь
+/// пейджер шире рамки растягивала бы и рамку VoiceOver на соседей (замер Garderob I-0231: 313 → 963 pt).
+struct YeetPagerHitArea: ViewModifier {
     let axis: Axis
-    let gap: CGFloat
-    func path(in rect: CGRect) -> Path {
-        Path(axis == .horizontal ? rect.insetBy(dx: -(rect.width + gap), dy: 0) : rect)
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if axis == .vertical { content.contentShape(Rectangle()) } else { content }
     }
 }
 
