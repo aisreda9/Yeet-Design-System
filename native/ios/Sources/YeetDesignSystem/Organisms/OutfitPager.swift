@@ -53,11 +53,13 @@ public struct YeetPagerLook: Identifiable {
 public struct YeetOutfitPager: View {
     /// Размер коллажа в макете.
     static let design: CGFloat = 353
-    private static let gap: CGFloat = YeetSpace.s20
+    /// Зазор между образами по умолчанию (стопка: превью ↔ коллаж; лента: страница ↔ страница).
+    public static let defaultGap: CGFloat = YeetSpace.s20
 
     private let looks: [YeetPagerLook]
     private let axis: Axis
     private let preview: CGFloat
+    private let gap: CGFloat
     private let external: Binding<Int>?
     private let onIndexChange: ((Int) -> Void)?
     private let onClick: ((Int) -> Void)?
@@ -81,6 +83,7 @@ public struct YeetOutfitPager: View {
     /// Управляемый пейджер.
     /// - Parameters:
     ///   - preview: размер превью соседних образов в стопке: 96 — главная (`1371:36589`), 150 — «Удиви меня» (`1371:42686`).
+    ///   - gap: зазор между образами; по умолчанию 20. Лента с карточкой 313 и `gap: 12` — сосед выглядывает на 48 (Garderob I-0231).
     ///   - weather: слот над левым верхним углом коллажа (`YeetWeatherCard(tilt:)`).
     ///   - stamp: слот у правого нижнего угла (`YeetStamp` «Надеть» / «Сохранить»).
     ///   - skip: слот у левого нижнего угла (`YeetStamp(tone: .secondary)` «Не нравится»).
@@ -94,6 +97,7 @@ public struct YeetOutfitPager: View {
         looks: [YeetPagerLook],
         axis: Axis = .vertical,
         preview: CGFloat = 96,
+        gap: CGFloat = YeetOutfitPager.defaultGap,
         index: Binding<Int>,
         onIndexChange: ((Int) -> Void)? = nil,
         onClick: ((Int) -> Void)? = nil,
@@ -108,6 +112,7 @@ public struct YeetOutfitPager: View {
         self.looks = looks
         self.axis = axis
         self.preview = preview
+        self.gap = gap
         self.external = index
         self.onIndexChange = onIndexChange
         self.onClick = onClick
@@ -128,6 +133,7 @@ public struct YeetOutfitPager: View {
         looks: [YeetPagerLook],
         axis: Axis = .vertical,
         preview: CGFloat = 96,
+        gap: CGFloat = YeetOutfitPager.defaultGap,
         defaultIndex: Int = 0,
         onIndexChange: ((Int) -> Void)? = nil,
         onClick: ((Int) -> Void)? = nil,
@@ -142,6 +148,7 @@ public struct YeetOutfitPager: View {
         self.looks = looks
         self.axis = axis
         self.preview = preview
+        self.gap = gap
         self.external = nil
         self.onIndexChange = onIndexChange
         self.onClick = onClick
@@ -175,7 +182,7 @@ public struct YeetOutfitPager: View {
     private var virtual: Int { wrap(virtualIndex) == index ? virtualIndex : index }
 
     /// Верх текущего коллажа: в стопке под превью + 20.
-    private var top: CGFloat { axis == .vertical ? preview + Self.gap : 0 }
+    private var top: CGFloat { axis == .vertical ? preview + gap : 0 }
 
     public var body: some View {
         if !looks.isEmpty { pager }
@@ -208,7 +215,7 @@ public struct YeetOutfitPager: View {
                 .frame(width: side, height: proxy.size.height, alignment: .topLeading)
             }
         }
-        .contentShape(Rectangle())
+        .contentShape(YeetPagerHitShape(axis: axis, gap: gap))
         .modifier(YeetPagerGesture(axis: axis, enabled: !disabled && count > 1, gesture: pagerDrag))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(label))
@@ -216,7 +223,7 @@ public struct YeetOutfitPager: View {
 
     // MARK: Раскладка
 
-    private struct Placement {
+    struct Placement: Equatable {
         var x: CGFloat = 0
         var y: CGFloat = 0
         var scale: CGFloat = 1
@@ -224,15 +231,15 @@ public struct YeetOutfitPager: View {
     }
 
     /// `r` — смещение от текущего образа (−1 — сосед сверху / слева).
-    private func placement(_ r: Int, side: CGFloat) -> Placement {
+    func placement(_ r: Int, side: CGFloat) -> Placement {
         if axis == .horizontal {
-            return Placement(x: CGFloat(r) * (side + Self.gap) + drag)
+            return Placement(x: CGFloat(r) * (side + gap) + drag)
         }
         let p = preview / max(side, 1)
         switch r {
         case 0: return Placement(y: top + drag)
         case -1: return Placement(y: drag, scale: p)
-        case 1: return Placement(y: top + side + Self.gap + drag, scale: p)
+        case 1: return Placement(y: top + side + gap + drag, scale: p)
         case ..<(-1): return Placement(y: -44 + drag, scale: p * 0.75, opacity: 0)
         default: return Placement(y: top + side + 107 + drag, scale: p * 0.75, opacity: 0)
         }
@@ -441,6 +448,16 @@ public struct YeetOutfitPager: View {
                 UIAccessibility.post(notification: .announcement, argument: "Образ \(next + 1) из \(looks.count)" + (looks[next].name.map { ": \($0)" } ?? ""))
             }
         }
+    }
+}
+
+/// Область жеста и тапов: стопка — рамка коллажа (как было); лента — ещё по соседу с каждой стороны (`side + gap`),
+/// чтобы свайп с выглядывающего соседа листал, а тап по нему переходил к нему.
+struct YeetPagerHitShape: Shape {
+    let axis: Axis
+    let gap: CGFloat
+    func path(in rect: CGRect) -> Path {
+        Path(axis == .horizontal ? rect.insetBy(dx: -(rect.width + gap), dy: 0) : rect)
     }
 }
 
