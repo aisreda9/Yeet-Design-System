@@ -107,18 +107,25 @@ public struct YeetBottomNav: View {
     private let fab: Bool
     private let onFab: (() -> Void)?
     private let initial: String
+    private let topFade: Bool
     private let onReselect: ((YeetTab) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// Height of the fade band above the bar (iOS only: the React `.y-bottom-nav` has a solid background, no fade).
+    public static let fadeHeight: CGFloat = 40
+
     /// - Parameters:
     ///   - fab: «+» справа (Гардероб, Вишлист).
+    ///   - topFade: fade band of `fadeHeight` above the bar, from clear to `bgCanvas` (default, as before). `false` —
+    ///     no band: the solid `bgCanvas` starts at the top of the bar, as in React (Garderob I-0245).
     ///   - onReselect: тап по уже активной вкладке (см. `YeetTabBar`).
     public init(active: Binding<YeetTab>, fab: Bool = false, onFab: (() -> Void)? = nil, initial: String = "С",
-                onReselect: ((YeetTab) -> Void)? = nil) {
+                topFade: Bool = true, onReselect: ((YeetTab) -> Void)? = nil) {
         self._active = active
         self.fab = fab
         self.onFab = onFab
         self.initial = initial
+        self.topFade = topFade
         self.onReselect = onReselect
     }
 
@@ -136,11 +143,13 @@ public struct YeetBottomNav: View {
         .animation(reduceMotion ? nil : YeetMotion.nav, value: fab)
         .background(alignment: .top) {
             VStack(spacing: 0) {
-                LinearGradient(colors: [YeetColor.bgCanvas.opacity(0), YeetColor.bgCanvas], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 40)
+                if topFade {
+                    LinearGradient(colors: [YeetColor.bgCanvas.opacity(0), YeetColor.bgCanvas], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Self.fadeHeight)
+                }
                 YeetColor.bgCanvas
             }
-            .padding(.top, -40)
+            .padding(.top, topFade ? -Self.fadeHeight : 0)
             .ignoresSafeArea(edges: .bottom)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
