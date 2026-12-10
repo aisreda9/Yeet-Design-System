@@ -81,8 +81,13 @@ public struct YeetOutfitPager: View {
     private let disabled: Bool
     private let label: String
     private let loop: Bool
+    /// Лента: ширина страницы и поле слева (Garderob I-0250). `nil` — страница во всю ширину, но не больше 353.
+    private let page: CGFloat?
+    private let leadingInset: CGFloat
 
     @State private var internalIndex: Int
+    /// Лента: страница, на которой стоит `ScrollView` (`scrollPosition`).
+    @State private var stripPosition: Int?
     /// Виртуальный индекс ленты по кругу (без границ); его остаток по `looks.count` — настоящий индекс.
     @State private var virtualIndex: Int
     @State private var drag: CGFloat = 0
@@ -105,6 +110,9 @@ public struct YeetOutfitPager: View {
     ///     Показать ещё», «Это все варианты»). Листается как образ; его индекс — `looks.count`. На нём слоты погоды и
     ///     штампов прячутся, тап по нему не вызывает `onClick` — кнопки внутри слайда нажимаются сами.
     ///   - loop: листать по кругу (от двух образов; со слайдом `trailing` не действует). По умолчанию — нет.
+    ///     **Только стопка:** лента (`.horizontal`) по кругу не листается — у неё `loop` не действует (Garderob I-0250).
+    ///   - page, leadingInset: только лента — ширина страницы и поле слева; лента занимает всю ширину, сосед выглядывает
+    ///     справа на `ширина − leadingInset − page − gap`. По умолчанию страница во всю ширину (≤ 353), поля нет.
     public init(
         looks: [YeetPagerLook],
         axis: Axis = .vertical,
@@ -120,7 +128,9 @@ public struct YeetOutfitPager: View {
         disabled: Bool = false,
         label: String = "Образы",
         loop: Bool = false,
-        trailing: AnyView? = nil
+        trailing: AnyView? = nil,
+        page: CGFloat? = nil,
+        leadingInset: CGFloat = 0
     ) {
         self.looks = looks
         self.axis = axis
@@ -137,8 +147,11 @@ public struct YeetOutfitPager: View {
         self.disabled = disabled
         self.label = label
         self.loop = loop
+        self.page = page
+        self.leadingInset = leadingInset
         self._internalIndex = State(initialValue: index.wrappedValue)
         self._virtualIndex = State(initialValue: index.wrappedValue)
+        self._stripPosition = State(initialValue: index.wrappedValue)
     }
 
     /// Неуправляемый пейджер: начинает с `defaultIndex`, дальше листает сам и сообщает в `onIndexChange`.
@@ -158,7 +171,9 @@ public struct YeetOutfitPager: View {
         disabled: Bool = false,
         label: String = "Образы",
         loop: Bool = false,
-        trailing: AnyView? = nil
+        trailing: AnyView? = nil,
+        page: CGFloat? = nil,
+        leadingInset: CGFloat = 0
     ) {
         self.looks = looks
         self.axis = axis
@@ -175,8 +190,11 @@ public struct YeetOutfitPager: View {
         self.disabled = disabled
         self.label = label
         self.loop = loop
+        self.page = page
+        self.leadingInset = leadingInset
         self._internalIndex = State(initialValue: defaultIndex)
         self._virtualIndex = State(initialValue: defaultIndex)
+        self._stripPosition = State(initialValue: defaultIndex)
     }
 
     /// Страниц: образы и слайд после них (`trailing`).
@@ -190,7 +208,11 @@ public struct YeetOutfitPager: View {
     }
 
     /// Лента по кругу: просили, образов два и больше, слайда после них нет.
-    private var looping: Bool { loop && trailing == nil && looks.count >= 2 }
+    private var looping: Bool {
+        guard axis == .vertical || !stripAvailable else { return false }
+        return loop && trailing == nil && looks.count >= 2
+    }
+    private var stripAvailable: Bool { if #available(iOS 17, *) { return true } else { return false } }
 
     private func wrap(_ v: Int) -> Int { let n = max(looks.count, 1); return ((v % n) + n) % n }
 
@@ -204,7 +226,10 @@ public struct YeetOutfitPager: View {
     var footerSpace: CGFloat { axis == .horizontal ? max(footerHeight, 0) : 0 }
 
     public var body: some View {
-        if !looks.isEmpty { pager }
+        if !looks.isEmpty {
+            // Лента на `ScrollView` — iOS 17+; на iOS 16 (пакет ещё поддерживает) — прежняя лента со своим жестом.
+            if axis == .horizontal, #available(iOS 17, *) { strip } else { pager }
+        }
     }
 
     private var pager: some View {
@@ -240,6 +265,104 @@ public struct YeetOutfitPager: View {
         .modifier(YeetPagerGesture(axis: axis, enabled: !disabled && count > 1, gesture: pagerDrag))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(label))
+    }
+
+    // MARK: Лента (Garderob I-0250)
+
+    /// Ширина страницы ленты при ширине пейджера `width`.
+    func stripSide(_ width: CGFloat) -> CGFloat { page ?? min(Self.design, width) }
+    /// Поле справа: последняя страница встаёт на то же место, что первая (привязка к странице — по левому полю).
+    func stripTrailing(_ width: CGFloat) -> CGFloat { max(width - leadingInset - stripSide(width), 0) }
+
+    /// Лента — системный `ScrollView` с привязкой к странице. Оси делит пан скролла: вертикаль с карточки уходит
+    /// скроллу экрана (свой `DragGesture` её забирал — Garderob I-0246). По кругу не листается.
+    @available(iOS 17, *)
+    private var strip: some View {
+        YeetStripSizing(side: stripSide, extra: footerSpace) {
+            GeometryReader { proxy in
+                let side = stripSide(proxy.size.width)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: gap) {
+                        ForEach(0..<count, id: \.self) { k in stripPage(k, side: side).id(k) }
+                    }
+                    .scrollTargetLayout()
+                }
+                .contentMargins(.leading, leadingInset, for: .scrollContent)
+                .contentMargins(.trailing, stripTrailing(proxy.size.width), for: .scrollContent)
+                .scrollTargetBehavior(.viewAligned)
+                .scrollPosition(id: $stripPosition, anchor: .leading)
+                .scrollClipDisabled()
+                .scrollDisabled(disabled || count < 2)
+            }
+        }
+        .onChange(of: stripPosition) { _, new in
+            guard let new, new != index, (0..<count).contains(new) else { return }
+            YeetHaptic.select()
+            go(new)
+        }
+        .onChange(of: index) { _, new in
+            if stripPosition != new { yeetWithAnimation(settle, reduceMotion: reduceMotion) { stripPosition = new } }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(label))
+    }
+
+    /// Страница ленты: плитка образа и под ней `footer` (или слайд `trailing`). Тап по текущей — `onClick`, по соседу — к нему.
+    @ViewBuilder
+    private func stripPage(_ k: Int, side: CGFloat) -> some View {
+        let current = k == index
+        let shape = RoundedRectangle(cornerRadius: YeetComponent.cardRadius, style: .continuous)
+        VStack(spacing: 0) {
+            if k < looks.count {
+                let look = looks[k]
+                tile(look, current: current)
+                    .frame(width: side, height: side)
+                    .clipShape(shape)
+                    .overlay { if look.background != nil { shape.strokeBorder(YeetColor.borderSubtle, lineWidth: 1) } }
+                    .contentShape(shape)
+                    .onTapGesture { stripTap(k) }
+                    .overlay(alignment: .topLeading) { if current { slots(side: side) } }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(label))
+                    .accessibilityValue(Text("\(k + 1) из \(looks.count)" + (look.name.map { ": \($0)" } ?? "")))
+                    .accessibilityAddTraits(current && onClick != nil ? .isButton : [])
+                    .accessibilityAction { if current, !disabled { onClick?(k) } }
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: go(index + 1)
+                        case .decrement: go(index - 1)
+                        @unknown default: break
+                        }
+                    }
+                if footerSpace > 0, let footer = look.footer {
+                    footer
+                        .allowsHitTesting(current)
+                        .frame(width: side, height: footerSpace, alignment: .bottom)
+                        .overlay { if !current { Color.clear.contentShape(Rectangle()).onTapGesture { stripTap(k) } } }
+                        .accessibilityHidden(!current)
+                }
+            } else if let trailing {
+                trailing
+                    .allowsHitTesting(current)
+                    .frame(width: side, height: side)
+                    .background(YeetComponent.cardBg)
+                    .clipShape(shape)
+                    .overlay { if !current { Color.clear.contentShape(shape).onTapGesture { stripTap(k) } } }
+                    .accessibilityElement(children: .contain)
+            }
+        }
+        .frame(width: side, alignment: .top)
+        .accessibilityHidden(!current)
+    }
+
+    private func stripTap(_ k: Int) {
+        guard !disabled else { return }
+        if k == index {
+            if k < looks.count { onClick?(k) }
+        } else {
+            YeetHaptic.select()
+            yeetWithAnimation(settle, reduceMotion: reduceMotion) { stripPosition = k }
+        }
     }
 
     // MARK: Раскладка
@@ -523,6 +646,21 @@ private struct YeetPagerGesture<G: Gesture>: ViewModifier {
         } else {
             content.simultaneousGesture(gesture, including: enabled ? .all : .subviews)
         }
+    }
+}
+
+/// Лента: ширина — по контейнеру целиком (сосед выглядывает внутри), высота — страница + место под ней.
+private struct YeetStripSizing: Layout {
+    let side: (CGFloat) -> CGFloat
+    let extra: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? YeetOutfitPager.design
+        return CGSize(width: width, height: side(width) + extra)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(bounds.size))
     }
 }
 

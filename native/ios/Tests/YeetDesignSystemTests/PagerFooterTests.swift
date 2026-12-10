@@ -31,10 +31,17 @@ final class PagerFooterTests: XCTestCase {
 
     /// Содержимое под плиткой текущего — от 313 до 377 по высоте, во всю ширину карточки; над ним — плитка, не оно.
     func test_рендер_подТекущейПлиткой() throws {
-        let r = ImageRenderer(content: YeetOutfitPager(looks: looks(footer: true), axis: .horizontal, gap: 12, footerHeight: 64,
-                                                       defaultIndex: 0).frame(width: 313, height: 377))
-        r.scale = 1
-        let img = try XCTUnwrap(r.cgImage)
+        // Лента — `ScrollView` (I-0250): `ImageRenderer` его содержимое не рисует, снимаем окно.
+        let окно = UIWindow(frame: CGRect(x: 0, y: 0, width: 313, height: 377))
+        defer { окно.isHidden = true }
+        окно.rootViewController = UIHostingController(rootView: YeetOutfitPager(looks: looks(footer: true), axis: .horizontal, gap: 12,
+                                                                                 footerHeight: 64, defaultIndex: 0).frame(width: 313, height: 377))
+        окно.makeKeyAndVisible()
+        for _ in 0..<5 { окно.layoutIfNeeded(); RunLoop.current.run(until: Date().addingTimeInterval(0.05)) }
+        let формат = UIGraphicsImageRendererFormat(); формат.scale = 1
+        let img = try XCTUnwrap(UIGraphicsImageRenderer(bounds: окно.bounds, format: формат).image {
+            окно.layer.render(in: $0.cgContext)
+        }.cgImage)
         func красный(_ x: Int, _ y: Int) -> Bool {
             var b = [UInt8](repeating: 0, count: 4)
             let c = CGContext(data: &b, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
