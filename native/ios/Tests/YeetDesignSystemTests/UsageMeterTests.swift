@@ -45,12 +45,31 @@ final class UsageMeterTests: XCTestCase {
         // Центр точки: поле сетки — от (высота − 80) до (высота − 20); ряды с 8 сверху поля, шаг 6; колонки шаг 311 / 51.
         let поле = CGFloat(img.height) / 2 - 80
         func центр(_ col: Int, _ row: Int) -> (CGFloat, CGFloat) { (20 + CGFloat(col) * 311 / 51 + 1, поле + 8 + CGFloat(row) * 6 + 1) }
+        // Закрашенная точка по умолчанию — `YeetPrimitive.blue500` (#0100F4) в светлой теме.
         let акцент = цвет(центр(17, 0).0, центр(17, 0).1)
-        XCTAssertLessThan(акцент.0, 80, "🔴 точка 137 не акцент: \(акцент)"); XCTAssertGreaterThan(акцент.2, акцент.0)
+        XCTAssertLessThan(акцент.0, 20, "🔴 точка 137 не blue500: \(акцент)"); XCTAssertLessThan(акцент.1, 20)
+        XCTAssertGreaterThan(акцент.2, 220, "🔴 точка 137 не blue500: \(акцент)")
         let пусто = цвет(центр(17, 1).0, центр(17, 1).1)
         XCTAssertGreaterThan(пусто.0, 100, "🔴 точка 138 закрашена: \(пусто)")
         XCTAssertGreaterThan(цвет(центр(51, 7).0, центр(51, 7).1).0, 100)
         XCTAssertLessThan(цвет(центр(0, 7).0, центр(0, 7).1).0, 80, "🔴 первая колонка не закрашена целиком")
+    }
+
+    /// Заливка по умолчанию одинакова в светлой и тёмной теме (navy-акцент в тёмной стал бы другим).
+    func test_заливка_поУмолчанию_blue500_вОбеихТемах() throws {
+        for тема in [ColorScheme.light, .dark] {
+            let r = ImageRenderer(content: YeetUsageMeter(value: "100%", label: "x", percent: 100).frame(width: 353)
+                .environment(\.colorScheme, тема))
+            r.scale = 2
+            let img = try XCTUnwrap(r.cgImage)
+            var b = [UInt8](repeating: 0, count: 4)
+            let c = CGContext(data: &b, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            let y = CGFloat(img.height) / 2 - 80 + 9   // центр точки (0, 0): поле — 60 над нижним полем 20
+            c.draw(img, in: CGRect(x: -21 * 2, y: -(CGFloat(img.height) - y * 2 - 1), width: CGFloat(img.width), height: CGFloat(img.height)))
+            XCTAssertLessThan(Int(b[0]) + Int(b[1]), 40, "🔴 \(тема): заливка не blue500 \(b)")
+            XCTAssertGreaterThan(Int(b[2]), 220, "🔴 \(тема): заливка не blue500 \(b)")
+        }
     }
 
     func test_доступность_подписьИЗначение() {

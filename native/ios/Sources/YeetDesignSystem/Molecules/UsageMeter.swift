@@ -3,7 +3,8 @@ import SwiftUI
 /// Доля используемого гардероба (React: `UsageMeter`, Figma usage-meter `1018:5100`): значение H1, подпись Caption и
 /// точечная сетка 52 × 8, закрашенная акцентом. Профиль / Аналитика, главная «Твой гардероб».
 /// Сетка: точка 2, шаг по рядам 6 (8 рядов = 44, по центру поля 60), колонки — space-between по ширине.
-/// Закраска — по колонкам слева направо (все 8 рядов колонки, затем следующая), `round(416 × percent / 100)` точек.
+/// Закраска — по колонкам слева направо (все 8 рядов колонки, затем следующая), `round(416 × percent / 100)` точек,
+/// цветом `fill` — по умолчанию ярко-синий `YeetPrimitive.blue500`, как сетка Профиля (Garderob P-0105, I-0237).
 /// ⚠️ React закрашивает ЦЕЛЫЕ колонки (`ceil(percent × 52 / 100)`); здесь — поточечно по Figma (Garderob I-0236).
 /// Для VoiceOver — один элемент «подпись, значение».
 public struct YeetUsageMeter: View {
@@ -18,11 +19,13 @@ public struct YeetUsageMeter: View {
     private let value: String
     private let label: String
     private let percent: Double
+    private let fill: Color
 
-    public init(value: String, label: String, percent: Double) {
+    public init(value: String, label: String, percent: Double, fill: Color = YeetPrimitive.blue500) {
         self.value = value
         self.label = label
         self.percent = percent
+        self.fill = fill
     }
 
     /// Сколько точек закрашено: 0…416; NaN и выход за 0…100 — к краю.
@@ -67,7 +70,7 @@ public struct YeetUsageMeter: View {
                 }
             }
             context.fill(off, with: .color(YeetColor.patternDot))
-            context.fill(on, with: .color(YeetColor.accent))
+            context.fill(on, with: .color(fill))
         }
         .accessibilityHidden(true)
     }
