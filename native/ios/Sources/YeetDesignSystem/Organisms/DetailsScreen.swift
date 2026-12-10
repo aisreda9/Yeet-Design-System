@@ -36,10 +36,17 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
     private let pinned: AnyView?
     /// Элементы управления поверх фото (Garderob P-0030.53: «×» на фото, нажимаемый квадрат «Добавить фотографию»).
     private let mediaControls: AnyView?
+    /// Блок панели над заголовком (Garderob P-0030.91) — передаётся в `YeetSheet(header:)`.
+    private let panelHeader: AnyView?
     private let subtitle: String?
     private let mediaMinFraction: CGFloat
     private let mediaMaxFraction: CGFloat
     private let minPanelPeek: CGFloat
+    /// Пропорция фото «ширина / высота» (Garderob P-0147). `1` — квадрат, как было у всех экранов.
+    private let mediaAspect: CGFloat
+    /// Сворачивание фото в миниатюру шапки (Garderob P-0218). `false` — обычная прокрутка: фото едет вместе с
+    /// содержимым без масштаба и миниатюры, нет доводки к двум состояниям, высота прокрутки = высота содержимого.
+    private let collapsesMedia: Bool
     private let media: Media
     private let content: Content
 
@@ -71,7 +78,16 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
     ///   - mediaControls: слой поверх фото — квадрат той же стороны. Фото лежит ПОД прокруткой, и касания по нему забирает
     ///     она; этот слой живёт в самой прокрутке на месте фото, поэтому нажимается, а свайп по фото по-прежнему тянет
     ///     панель. Уезжает вместе с содержимым (до 24 pt до сворачивания), в свёрнутом состоянии скрыт. `nil` — как было.
-    ///   - media: фото вещи, коллаж образа — квадрат.
+    ///   - panelHeader: блок панели над её заголовком (Garderob P-0030.91: решение по улучшенному фото); `nil` — как было.
+    ///   - mediaAspect: пропорция фото «ширина / высота» (Garderob P-0147: холст «Предпросмотра» выше квадрата). Ширина —
+    ///     как у квадрата (во всю ширину минус поля; с `pinned` — по `mediaMinFraction`…`mediaMaxFraction`, которые теперь
+    ///     ограничивают высоту), высота — ширина / `mediaAspect`. По умолчанию `1`: квадрат, раскладка прежняя.
+    ///   - collapsesMedia: `true` (по умолчанию) — как было: фото сворачивается в миниатюру шапки, панель доезжает до двух
+    ///     состояний и прокручивается до «свёрнуто» при любом содержимом. `false` (Garderob P-0218, карточка вещи) — фото
+    ///     прокручивается вместе с содержимым обычным образом (и на резинке сверху — без масштаба), миниатюры и доводки
+    ///     нет; панель тянется фоном до низа экрана, но прокрутки не добавляет: всё поместилось — прокрутки нет.
+    ///     Содержимое и фото уходят под нижний край шапки и обрезаются по нему.
+    ///   - media: фото вещи, коллаж образа — квадрат (или прямоугольник `mediaAspect`).
     public init(
         title: String? = nil,
         titleChip: String? = nil,
@@ -86,9 +102,13 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
         mediaMaxFraction: CGFloat = 0.65,
         minPanelPeek: CGFloat = 56,
         mediaControls: AnyView? = nil,
+        panelHeader: AnyView? = nil,
+        mediaAspect: CGFloat = 1,
+        collapsesMedia: Bool = true,
         @ViewBuilder media: () -> Media,
         @ViewBuilder content: () -> Content
     ) {
+        self.panelHeader = panelHeader
         self.title = title
         self.titleChip = titleChip
         self.actions = actions
@@ -102,6 +122,8 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
         self.mediaMinFraction = mediaMinFraction
         self.mediaMaxFraction = mediaMaxFraction
         self.minPanelPeek = minPanelPeek
+        self.mediaAspect = mediaAspect > 0 ? mediaAspect : 1
+        self.collapsesMedia = collapsesMedia
         self.media = media()
         self.content = content()
     }
@@ -131,14 +153,14 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
             })
             // слой ниже шапки в дереве рисуется поверх неё — так свёрнутое фото встаёт в шапку
             GeometryReader { proxy in
-                let side = mediaSide(width: proxy.size.width, viewport: proxy.size.height)
+                let size = mediaSize(width: proxy.size.width, viewport: proxy.size.height)
                 ZStack(alignment: .top) {
-                    mediaLayer(side: side, width: proxy.size.width)
+                    mediaLayer(size: size, width: proxy.size.width)
                         .zIndex(mediaOnTop ? 2 : 0)
-                    scroll(side: side, viewport: proxy.size.height)
+                    scroll(size: size, viewport: proxy.size.height, safeBottom: proxy.safeAreaInsets.bottom)
                         .zIndex(1)
                     if let pinned {
-                        pinnedLayer(pinned, side: side)
+                        pinnedLayer(pinned, side: size.height)
                             .zIndex(3)
                     }
                 }
@@ -146,6 +168,9 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
             // Без своей миниатюры (`thumb == nil`) в шапку встаёт само фото — слой с ним должен быть над шапкой
             // (у `YeetHeader` `zIndex(1)`): иначе свёрнутое фото уходило ПОД шапку и миниатюры не было видно.
             .zIndex(mediaOnTop && thumb == nil ? 2 : 0)
+            // P-0218: без сворачивания фото и содержимое уходят под шапку прокруткой — обрезать по её нижнему краю, а не
+            // рисовать поверх «‹» / «⋮». Вниз маска открыта: панель без закреплённого низа заходит под безопасную зону.
+            .modifier(DetailsTopClip(enabled: !collapsesMedia))
         }
         .background(YeetColor.bgCanvas.ignoresSafeArea())
         .overlay(alignment: .bottomTrailing) {
@@ -160,12 +185,23 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
     /// Сторона фото. Без `pinned` — во всю ширину минус поля (как было). С `pinned` — столько, чтобы фото, блок,
     /// зазоры (20 над фото, 20 до блока, 12 после) и край панели `minPanelPeek` поместились в область под шапкой, но не меньше
     /// `mediaMinFraction` и не больше `mediaMaxFraction` её высоты.
-    private func mediaSide(width: CGFloat, viewport: CGFloat) -> CGFloat {
+    private func mediaSize(width: CGFloat, viewport: CGFloat) -> CGSize {
+        Self.mediaSize(width: width, viewport: viewport, gutter: gutter, aspect: mediaAspect,
+                       pinnedHeight: pinned == nil ? nil : pinnedHeight, minPanelPeek: minPanelPeek,
+                       minFraction: mediaMinFraction, maxFraction: mediaMaxFraction)
+    }
+
+    /// Размер фото (Garderob P-0147). При `aspect == 1` — квадрат прежней стороны, выражение для выражения. Высота
+    /// подчиняется тем же ограничениям, что прежде сторона; ширина = высота × `aspect`, но не шире экрана минус поля.
+    static func mediaSize(width: CGFloat, viewport: CGFloat, gutter: CGFloat, aspect: CGFloat, pinnedHeight: CGFloat?,
+                          minPanelPeek: CGFloat, minFraction: CGFloat, maxFraction: CGFloat) -> CGSize {
         let full = max(width - 2 * gutter, 1)
-        guard pinned != nil else { return full }
-        let available = viewport - YeetSpace.s20 - Self.pinnedGap - pinnedHeight - YeetSpace.s12 - minPanelPeek
-        let fitted = min(max(available, viewport * mediaMinFraction), viewport * mediaMaxFraction)
-        return max(min(full, fitted), 1)
+        let fullHeight = full / aspect
+        guard let pinnedHeight else { return CGSize(width: full, height: fullHeight) }
+        let available = viewport - YeetSpace.s20 - pinnedGap - pinnedHeight - YeetSpace.s12 - minPanelPeek
+        let fitted = min(max(available, viewport * minFraction), viewport * maxFraction)
+        let height = max(min(fullHeight, fitted), 1)
+        return CGSize(width: max(min(full, height * aspect), 1), height: height)
     }
 
     /// Зазор между фото и блоком `pinned`.
@@ -182,20 +218,21 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
             })
             .padding(.bottom, YeetSpace.s12)
             .background(YeetColor.bgCanvas)
-            .offset(y: collapsed ? 0 : YeetSpace.s20 + side + Self.pinnedGap - max(0, scrollOffset))
+            .offset(y: collapsed ? 0 : YeetSpace.s20 + side + Self.pinnedGap + Self.mediaOffset(scrollOffset, collapses: collapsesMedia))
     }
 
     /// Фото вне скролла: в покое под панелью, свёрнутое — миниатюра 48 в центре ряда кнопок шапки (сверху 8, ряд 48).
-    private func mediaLayer(side: CGFloat, width: CGFloat) -> some View {
-        let k = 48 / side
-        let dx = width / 2 - 24 - gutter
+    private func mediaLayer(size: CGSize, width: CGFloat) -> some View {
+        // Миниатюра 48 по большей стороне; по горизонтали — по центру ряда (у квадрата это прежние 24).
+        let k = 48 / max(size.width, size.height)
+        let dx = width / 2 - size.width * k / 2 - gutter - (width - 2 * gutter - size.width) / 2
         let dy = -headerHeight + YeetSpace.s8 - YeetSpace.s20
         return media
-            .frame(width: side, height: side)
+            .frame(width: size.width, height: size.height)
             .clipShape(RoundedRectangle(cornerRadius: collapsed ? YeetRadius.md / k : YeetComponent.cardRadius, style: .continuous))
             .scaleEffect(collapsed ? k : 1, anchor: .topLeading)
             // в покое фото едет вместе с прокруткой (уходит под шапку), свёрнутое — миниатюра в шапке
-            .offset(x: collapsed ? dx : 0, y: collapsed ? dy : -max(0, scrollOffset))
+            .offset(x: collapsed ? dx : 0, y: collapsed ? dy : Self.mediaOffset(scrollOffset, collapses: collapsesMedia))
             .opacity(collapsed && thumb != nil ? 0 : 1)
             .padding(.top, YeetSpace.s20)
             .frame(maxWidth: .infinity)
@@ -203,8 +240,14 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
             .accessibilityHidden(collapsed)
     }
 
-    private func scroll(side: CGFloat, viewport: CGFloat) -> some View {
-        ScrollView {
+    /// Нижняя безопасная зона, под которую уходят прокрутка и подложка панели: только без закреплённого низа (Garderob
+    /// P-0030.69). С `bottom` её закрывает `safeAreaInset` низа — там всё по-прежнему, `0`.
+    private func зонаПодПанелью(_ safeBottom: CGFloat) -> CGFloat { bottom == nil ? safeBottom : 0 }
+
+    private func scroll(size: CGSize, viewport: CGFloat, safeBottom: CGFloat) -> some View {
+        // Всё вертикальное (место фото в потоке, сворачивание) — по высоте фото; у квадрата это прежняя сторона.
+        let side = size.height
+        return ScrollView {
             VStack(spacing: 0) {
                 // место фото в потоке: схлопывается, и панель поднимается (остаток 25 = порог + 1)
                 ZStack(alignment: .top) {
@@ -215,7 +258,7 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
                     if let mediaControls, !collapsed {
                         // слой нажатий — в самой прокрутке, поэтому едет вместе с фото
                         mediaControls
-                            .frame(width: side, height: side)
+                            .frame(width: size.width, height: size.height)
                             .padding(.top, YeetSpace.s20)
                             .frame(maxWidth: .infinity)
                             .transition(.opacity)
@@ -225,9 +268,16 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
                 // если в ней мало полей, а подложка панели тянется до низа — без пустоты под коротким содержимым.
                 // Прежде `.frame(minHeight: viewport + 120)` стоял СНАРУЖИ панели: фон покрывал только содержимое
                 // (пустота посреди экрана), а запас 120 уводил верх панели под шапку (Garderob P-0030.49).
-                YeetSheet(title: title, description: subtitle, type: .panel) { content }
+                // 🔴 Без закреплённого низа (Garderob P-0030.69) — до самого края экрана: `viewport` (область под шапкой)
+                // нижнюю безопасную зону не включает, и при коротком содержимом подложка кончалась на её линии — ниже
+                // 34 pt пустого фона и тень панели (карточка купленной вещи после P-0030.66). Прокрутка уходит под
+                // зону, к высоте добавляется зона, а содержимому — нижний отступ на неё же: строка не под полосой «домой».
+                YeetSheet(title: title, description: subtitle, type: .panel, header: panelHeader) { content }
                     .environment(\.yeetPanelMinHeight, Self.panelMinHeight(viewport: viewport, bottom: bottomHeight,
-                                                                            spacer: spacerHeight(side: side)))
+                                                                            spacer: spacerHeight(side: side),
+                                                                            collapse: Self.panelCollapse(side: side, collapses: collapsesMedia),
+                                                                            safeArea: зонаПодПанелью(safeBottom)))
+                    .environment(\.yeetPanelBottomInset, зонаПодПанелью(safeBottom))
             }
             // 🔴 Смещение — `onGeometryChange`, а не `PreferenceKey` из фона содержимого: на iOS 26 ключ из
             // фона внутри `ScrollView` при прокрутке НЕ обновлялся (одно значение 0 при появлении), и фото
@@ -240,6 +290,12 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
             }
         }
         .coordinateSpace(name: "yeet-details")
+        // Два состояния (Garderob P-0030.90.1): отпущенная панель доезжает либо «в покое» (фото целиком), либо
+        // «свёрнуто» (фото в миниатюре шапки) — промежуточного положения, где фото срезано шапкой, нет.
+        .modifier(DetailsSnap(collapsed: Self.collapsedOffset(side: side), enabled: collapsesMedia))
+        // P-0218: без сворачивания короткое содержимое не прокручивается и не тянется резинкой.
+        .modifier(DetailsBounce(basedOnSize: !collapsesMedia))
+        .ignoresSafeArea(.container, edges: bottom == nil ? .bottom : [])
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let bottom {
                 bottom
@@ -256,6 +312,12 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
             guard bottom != nil else { return }
             YeetFocusedField.lift(above: bottomTop - Self.focusGap)
         }
+        // Клавиатура ушла — докрученная к полю панель возвращается в ближайшее из двух состояний (P-0030.90.1):
+        // программная докрутка мимо `scrollTargetBehavior`, и без этого фото оставалось срезанным шапкой.
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            guard collapsesMedia else { return }
+            YeetFocusedField.snapLifted(collapsed: Self.collapsedOffset(side: side))
+        }
     }
 
     /// Зазор от текста поля в фокусе до закреплённого низа. Первый ответчик — сам текст (`UITextField` ~22 pt), а не
@@ -265,8 +327,47 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
     /// Наименьшая высота панели: от её места в покое (под фото) до закреплённого низа. Подложка тянется до низа в покое и
     /// при любой прокрутке (при докрутке до конца низ панели = низ видимой области), а короткое содержимое не уезжает
     /// выше, чем нужно, чтобы показать его целиком над нижней кнопкой: фото при этом уходит под шапку (P-0030.49 п. 2).
-    static func panelMinHeight(viewport: CGFloat, bottom: CGFloat, spacer: CGFloat) -> CGFloat {
-        max(0, viewport - bottom - spacer)
+    /// `safeArea` — нижняя безопасная зона, под которую уходит панель без закреплённого низа (Garderob P-0030.69); с низом — 0,
+    /// и формула прежняя.
+    ///
+    /// 🔴 Garderob P-0030.90.1 (решение владельца 01.11): панель поднимается до состояния «свёрнуто» при ЛЮБОМ содержимом —
+    /// прокрутки должно хватать до `collapse` (фото целиком под шапкой, в шапке миниатюра). Прежняя формула
+    /// (`viewport − низ − место фото`, P-0030.49 «не выше, чем нужно») при коротком содержимом останавливала прокрутку на
+    /// полпути: фото срезано шапкой, миниатюры нет. Теперь панель не короче `viewport − низ − (место фото − collapse)`;
+    /// без `pinned` это 20 под шапкой, с `pinned` — блок под шапкой и 12.
+    static func panelMinHeight(viewport: CGFloat, bottom: CGFloat, spacer: CGFloat, collapse: CGFloat,
+                               safeArea: CGFloat = 0) -> CGFloat {
+        max(0, viewport + safeArea - bottom - (spacer - collapse))
+    }
+
+    /// Свёрнуто ли фото после смещения `offset` (гистерезис `collapseVisible` / `expandVisible`). Без сворачивания
+    /// (P-0218) — никогда.
+    static func nextCollapsed(offset: CGFloat, side: CGFloat, collapsed: Bool, collapses: Bool) -> Bool {
+        guard collapses else { return false }
+        let видно = YeetSpace.s20 + side - offset
+        return collapsed ? видно < expandVisible : видно <= collapseVisible
+    }
+
+    /// Сколько прокрутки панель добавляет сверх своего места, чтобы дойти до «свёрнуто» (P-0030.90.1). Без сворачивания
+    /// (P-0218) — 0: панель тянется фоном до низа, но прокрутки не добавляет.
+    static func panelCollapse(side: CGFloat, collapses: Bool) -> CGFloat {
+        collapses ? collapsedOffset(side: side) : 0
+    }
+
+    /// Сдвиг фото (и блока `pinned`) за прокруткой. Со сворачиванием резинка сверху фото не двигает (как было); без
+    /// него (P-0218) фото едет вместе с содержимым в обе стороны — не отстаёт от панели и не масштабируется.
+    static func mediaOffset(_ scrollOffset: CGFloat, collapses: Bool) -> CGFloat {
+        collapses ? -max(0, scrollOffset) : -scrollOffset
+    }
+
+    /// Смещение прокрутки в состоянии «свёрнуто»: фото (20 + сторона) целиком ушло под шапку.
+    static func collapsedOffset(side: CGFloat) -> CGFloat { YeetSpace.s20 + side }
+
+    /// Куда доезжает отпущенная панель: выше половины пути — «свёрнуто», ниже — «в покое»; дальше «свёрнуто» —
+    /// обычная прокрутка длинного содержимого.
+    static func snapTarget(_ offset: CGFloat, collapsed: CGFloat) -> CGFloat {
+        guard offset > 0, offset < collapsed else { return offset }
+        return offset < collapsed / 2 ? 0 : collapsed
     }
 
     /// Место фото в потоке — постоянное (20 + сторона + 20; с `pinned` — плюс блок и зазор): фото уходит под шапку
@@ -280,8 +381,7 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
     /// Видимая часть фото = 20 + сторона − смещение. Свернуть, когда осталось ≤ `collapseVisible`; развернуть, когда
     /// снова видно ≥ `expandVisible`.
     private func update(_ offset: CGFloat, side: CGFloat) {
-        let видно = YeetSpace.s20 + side - offset
-        let next = collapsed ? видно < Self.expandVisible : видно <= Self.collapseVisible
+        let next = Self.nextCollapsed(offset: offset, side: side, collapsed: collapsed, collapses: collapsesMedia)
         guard next != collapsed else { return }
         if next { mediaOnTop = true }
         yeetWithAnimation(YeetMotion.collapse, reduceMotion: reduceMotion) { collapsed = next }
@@ -298,6 +398,18 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
 @MainActor
 enum YeetFocusedField {
     fileprivate static weak var found: UIResponder?
+    /// Прокрутка, которую докрутили к полю (`lift`) — её возвращаем в одно из двух состояний, когда клавиатура уходит.
+    private static weak var lifted: UIScrollView?
+
+    /// Вернуть докрученную к полю прокрутку в ближайшее из двух состояний `YeetDetailsScreen` (P-0030.90.1).
+    static func snapLifted(collapsed: CGFloat) {
+        guard let scroll = lifted else { return }
+        lifted = nil
+        let y = scroll.contentOffset.y + scroll.adjustedContentInset.top
+        let target = YeetDetailsScreen<EmptyView, EmptyView>.snapTarget(y, collapsed: collapsed)
+        guard abs(target - y) > 0.5 else { return }
+        scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: target - scroll.adjustedContentInset.top), animated: true)
+    }
 
     static func current() -> UIView? {
         found = nil
@@ -322,8 +434,59 @@ enum YeetFocusedField {
         let maxOffset = scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
         let delta = lift(fieldBottom: bottom, limit: limit, room: maxOffset - scroll.contentOffset.y)
         guard delta > 0 else { return 0 }
+        lifted = scroll
         scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: scroll.contentOffset.y + delta), animated: true)
         return delta
+    }
+}
+
+/// Два состояния панели после жеста (iOS 17+, `scrollTargetBehavior`); на iOS 16 — как было.
+private struct DetailsSnap: ViewModifier {
+    let collapsed: CGFloat
+    var enabled = true
+
+    func body(content: Content) -> some View {
+        if enabled, #available(iOS 17, *) {
+            content.scrollTargetBehavior(DetailsSnapBehavior(collapsed: collapsed))
+        } else {
+            content
+        }
+    }
+}
+
+/// P-0218: обрезка по верхнему краю области под шапкой; вниз открыто (панель заходит под безопасную зону). Выключена —
+/// содержимое как было, без маски.
+private struct DetailsTopClip: ViewModifier {
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.mask(alignment: .top) { Rectangle().padding(.bottom, -10_000) }
+        } else {
+            content
+        }
+    }
+}
+
+/// P-0218: без сворачивания прокрутка только когда содержимое длиннее экрана (iOS 16.4+); иначе как было.
+private struct DetailsBounce: ViewModifier {
+    let basedOnSize: Bool
+
+    func body(content: Content) -> some View {
+        if basedOnSize, #available(iOS 16.4, *) {
+            content.scrollBounceBehavior(.basedOnSize, axes: .vertical)
+        } else {
+            content
+        }
+    }
+}
+
+@available(iOS 17, *)
+private struct DetailsSnapBehavior: ScrollTargetBehavior {
+    let collapsed: CGFloat
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        target.rect.origin.y = YeetDetailsScreen<EmptyView, EmptyView>.snapTarget(target.rect.minY, collapsed: collapsed)
     }
 }
 
