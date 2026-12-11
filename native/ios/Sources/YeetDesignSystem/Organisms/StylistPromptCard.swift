@@ -54,7 +54,9 @@ public struct YeetStylistPromptCard: View {
             if let art {
                 art
                     .accessibilityHidden(true)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    // minWidth 0: ширину карточки задаёт ряд, не картинка (Garderob I-0251: арт 180 растягивал половинную
+                    // карточку ≈172, и пара вылезала за поля). Узкая карточка обрезает картинку слева. Высота — как была.
+                    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .offset(y: 40)
             }
             VStack(alignment: .leading, spacing: YeetSpace.s8) {
