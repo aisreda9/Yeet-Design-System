@@ -6,7 +6,9 @@ import SwiftUI
 /// - `wide` — на всю ширину, высота 172; иначе половина ряда, высота 220. Сетку (2 колонки через 8) строит экран.
 /// - `soon` — функция ещё недоступна: заголовок серым, бейдж «Скоро» (`muted`) в 20 от левого нижнего угла,
 ///   не нажимается, VoiceOver — «{title} — скоро».
-/// - `art` — иллюстрация в правом нижнем углу, выходит за низ карточки на 40 и обрезается ею (чемодан у «Для поездок»).
+/// - `art` — у широкой: иллюстрация в правом нижнем углу, выходит за низ карточки на 40 и обрезается ею (чемодан у
+///   «Для поездок»). У половинной (Garderob I-0254): квадрат от ширины карточки (ширина − 2×20) под подписью; высота —
+///   тексты + арт, не меньше 220; растягивается до высоты ряда (`.fixedSize(horizontal: false, vertical: true)` на ряду).
 ///
 /// **Контексты:** Стилист — Конструктор, Удиви меня, С чем носить, Для поездок, Оживи гардероб, Докупить, Оцени образ.
 public struct YeetStylistPromptCard: View {
@@ -48,7 +50,41 @@ public struct YeetStylistPromptCard: View {
             .accessibilityHint(Text(soon ? "" : (description ?? "").replacingOccurrences(of: "\n", with: " ")))
     }
 
-    private var card: some View {
+    @ViewBuilder private var card: some View {
+        if let art, !wide { cardArtBelow(art) } else { cardOverlay }
+    }
+
+    /// Половинная с артом: заголовок, подпись, ниже арт квадратом во всю ширину внутри полей.
+    private func cardArtBelow(_ art: AnyView) -> some View {
+        VStack(alignment: .leading, spacing: YeetSpace.s8) {
+            texts
+            Spacer(minLength: YeetSpace.s4)
+            art.accessibilityHidden(true)
+                .aspectRatio(1, contentMode: .fit)
+                .frame(minWidth: 0, maxWidth: .infinity)   // ширину задаёт карточка, не картинка
+        }
+        .padding(YeetSpace.s20)
+        .frame(maxWidth: .infinity, minHeight: Self.height(wide: false), maxHeight: .infinity, alignment: .topLeading)
+        .background(YeetComponent.cardBg)
+        .clipShape(shape)
+        .contentShape(shape)
+    }
+
+    @ViewBuilder private var texts: some View {
+        Text(title)
+            .yeetText(YeetType.h3)
+            .foregroundStyle(soon ? YeetColor.textSecondary : YeetColor.textPrimary)
+            .multilineTextAlignment(.leading)
+        if let description {
+            Text(description)
+                .yeetText(YeetType.caption)
+                .foregroundStyle(YeetColor.textSecondary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var cardOverlay: some View {
         ZStack(alignment: .topLeading) {
             YeetComponent.cardBg
             if let art {
@@ -59,19 +95,7 @@ public struct YeetStylistPromptCard: View {
                     .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .offset(y: 40)
             }
-            VStack(alignment: .leading, spacing: YeetSpace.s8) {
-                Text(title)
-                    .yeetText(YeetType.h3)
-                    .foregroundStyle(soon ? YeetColor.textSecondary : YeetColor.textPrimary)
-                    .multilineTextAlignment(.leading)
-                if let description {
-                    Text(description)
-                        .yeetText(YeetType.caption)
-                        .foregroundStyle(YeetColor.textSecondary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
+            VStack(alignment: .leading, spacing: YeetSpace.s8) { texts }
             .padding(YeetSpace.s20)
             .frame(maxWidth: .infinity, alignment: .leading)
             if soon {

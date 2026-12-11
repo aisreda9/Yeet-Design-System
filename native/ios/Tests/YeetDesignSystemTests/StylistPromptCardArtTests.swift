@@ -54,4 +54,22 @@ final class StylistPromptCardArtTests: XCTestCase {
             YeetStylistPromptCard(title: "С чем носить", art: арт())
         }, 353), 353, "🔴 пара карточек с артом шире ряда")
     }
+
+    /// I-0254: половинная с гибким артом — арт квадрат от ширины (шире карточка на 100 — выше на 100), карточка не уже
+    /// ряда и не ниже 220; пара в ряду с `.fixedSize(vertical)` укладывается в ширину ряда.
+    func test_половиннаяСАртом_квадратОтШирины() {
+        func размер<V: View>(_ v: V, _ w: CGFloat) -> CGSize {
+            UIHostingController(rootView: v).sizeThatFits(in: CGSize(width: w, height: CGFloat.greatestFiniteMagnitude))
+        }
+        let карточка = YeetStylistPromptCard(title: "Удиви", art: AnyView(Color.blue))
+        let узкая = размер(карточка, 200), широкая = размер(карточка, 300)
+        XCTAssertEqual(узкая.width, 200)
+        XCTAssertEqual(широкая.height - узкая.height, 100, accuracy: 0.5, "🔴 арт не квадрат от ширины карточки")
+        XCTAssertGreaterThanOrEqual(размер(YeetStylistPromptCard(title: "Удиви", art: AnyView(Color.blue)), 100).height, 220)
+        let пара = размер(HStack(spacing: 8) {
+            YeetStylistPromptCard(title: "Удиви меня", description: "Рулетка образов, собранных из твоих вещей", art: AnyView(Color.blue))
+            YeetStylistPromptCard(title: "С чем носить", description: "Максимум", art: AnyView(Color.blue))
+        }.fixedSize(horizontal: false, vertical: true), 336)
+        XCTAssertEqual(пара.width, 336, "🔴 пара карточек с артом шире ряда")
+    }
 }
