@@ -13,13 +13,16 @@ public struct YeetHeaderAction {
     }
 }
 
-/// Текстовое действие: вторая строка H1 акцентом (`accent`) или ghost-кнопка справа (`textAction`).
+/// Текстовое действие: вторая строка H1 акцентом (`accent`) или серая кнопка Tertiary справа (`textAction`).
 public struct YeetHeaderTextAction {
     public var label: String
     public var onClick: (() -> Void)?
+    /// Цвет акцентной строки `large` (Garderob P-0134). `nil` — `textAccent`, как в макете.
+    public var color: Color?
 
-    public init(label: String, onClick: (() -> Void)? = nil) {
+    public init(label: String, color: Color? = nil, onClick: (() -> Void)? = nil) {
         self.label = label
+        self.color = color
         self.onClick = onClick
     }
 }
@@ -38,6 +41,7 @@ public enum YeetHeaderType {
     /// `title` — простым текстом по центру (Настройки); `titleChip` — пилюля, `titleChipSub` — её вторая строка («8-13 сент · 5 ночей»);
     /// `center` — свой центр (шаги создания образа: `YeetSegmentControl` S с иконками).
     case bar(title: String? = nil, titleChip: String? = nil, titleChipSub: String? = nil, center: AnyView? = nil, onBack: (() -> Void)? = nil, actions: [YeetHeaderAction] = [])
+    /// `onBack: nil` — без «‹» (ряд 48 и `textAction` справа остаются).
     case back(title: String, onBack: (() -> Void)? = nil, textAction: YeetHeaderTextAction? = nil)
     /// `onSubmit` — клавиша «Найти» на клавиатуре; `onPhotoSearch` — кнопка «Поиск по фото» справа;
     /// `onFilterToggle` — нажатие на фильтр, приходит `id` чипса (`value` или `label`), как `onToggle` у `YeetChipGroup`.
@@ -74,6 +78,9 @@ public struct YeetHeader: View {
         }
         .zIndex(1)
     }
+
+    /// Текстовое действие `back` справа — серая Tertiary M 48 («Пропустить» онбординга, кадр `1173:21880`; было ghost).
+    static let textActionVariant: YeetButtonStyle = .tertiary
 
     private var bottomPadding: CGFloat {
         if case .back = type { return YeetSpace.s4 }
@@ -115,7 +122,7 @@ public struct YeetHeader: View {
                     Text(accent.label).yeetText(YeetType.h1).multilineTextAlignment(.leading)
                     YeetIcon(name: .chevronUpDown, size: 20)
                 }
-                .foregroundStyle(YeetColor.textAccent)
+                .foregroundStyle(accent.color ?? YeetColor.textAccent)
                 .contentShape(Rectangle())
             }
             .buttonStyle(YeetPressStyle())
@@ -183,10 +190,14 @@ public struct YeetHeader: View {
     @ViewBuilder
     private func back(title: String, onBack: (() -> Void)?, textAction: YeetHeaderTextAction?) -> some View {
         HStack(spacing: YeetSpace.s8) {
-            YeetIconButton(icon: .chevronLeft, label: "Назад") { onBack?() }
+            // Без `onBack` «‹» нет (Garderob P-0030.84.1: «Первый образ» — вещь уже на сервере, назад вести нельзя);
+            // ряд 48 и действие справа остаются.
+            if let onBack {
+                YeetIconButton(icon: .chevronLeft, label: "Назад") { onBack() }
+            }
             Spacer(minLength: 0)
             if let textAction {
-                YeetButton(textAction.label, variant: .ghost, size: .m) { textAction.onClick?() }
+                YeetButton(textAction.label, variant: Self.textActionVariant, size: .m) { textAction.onClick?() }
             }
         }
         .frame(minHeight: 48)
@@ -238,7 +249,8 @@ public struct YeetHeader: View {
             YeetHeader(type: .bar(titleChip: "Удиви меня", onBack: {}, actions: [YeetHeaderAction(icon: .info, label: "Об этом инструменте")]))
             YeetHeader(type: .bar(titleChip: "Тбилиси", titleChipSub: "8-13 сент · 5 ночей"))
             YeetHeader(type: .bar(title: "Настройки"))
-            YeetHeader(type: .back(title: "Вход", textAction: YeetHeaderTextAction(label: "Пропустить")))
+            YeetHeader(type: .back(title: "Вход", onBack: {}, textAction: YeetHeaderTextAction(label: "Пропустить")))
+            YeetHeader(type: .back(title: "Пример образа", textAction: YeetHeaderTextAction(label: "Пропустить")))
             YeetHeader(type: .search(query: .constant("Белая рубашка"), filters: [YeetChip(label: "Цена"), YeetChip(label: "Размер")]))
             YeetHeader(type: .search(
                 query: .constant(""),

@@ -9,6 +9,28 @@ enum YeetOverlayToken {
     static let radius: CGFloat = YeetRadius.overlay
     /// Отступ плавающей шторки от краёв экрана L / R / низ и от клавиатуры (D4).
     static let inset: CGFloat = YeetSpace.s16
+
+    /// Нижний отступ шторки (Garderob P-0240). Слой не игнорирует клавиатуру (D4), поэтому при открытой клавиатуре его
+    /// кадр УЖЕ кончается над ней, а `safeAreaInsets.bottom` всё равно сообщает её высоту. Отступ по этой высоте вычитал
+    /// клавиатуру второй раз: шторка с полем ввода сжималась в полосу у верха экрана. При клавиатуре — только `inset`;
+    /// без неё — как было: не меньше home indicator.
+    static func bottomPadding(safeBottom: CGFloat, keyboardShown: Bool) -> CGFloat {
+        keyboardShown ? inset : max(inset, safeBottom)
+    }
+
+    /// Верхний отступ шторки (Garderob P-0240b). Без клавиатуры — как было: безопасная зона контейнера + `topGap`.
+    /// При клавиатуре шторка с длинным содержимым тянется до самого верха, а безопасная зона контейнера бывает нулевой
+    /// (слой в листе, растянутом под строку состояния), — заголовок и «×» уезжали под часы. Поэтому при клавиатуре
+    /// верх не выше безопасной зоны ОКНА + `inset`: высота шторки ≤ экран − верх. зона − 16 − клавиатура − 16,
+    /// содержимое прокручивается, заголовок закреплён.
+    /// - Parameters:
+    ///   - containerTop: `safeAreaInsets.top` слоя;
+    ///   - layerMinY: верх слоя в координатах окна;
+    ///   - windowTop: `safeAreaInsets.top` окна (строка состояния / остров).
+    static func topPadding(containerTop: CGFloat, layerMinY: CGFloat, windowTop: CGFloat, keyboardShown: Bool) -> CGFloat {
+        guard keyboardShown else { return containerTop + topGap }
+        return max(containerTop, windowTop - layerMinY) + inset
+    }
     /// Верх высокой шторки — под статус-баром + 8 (D2).
     static let topGap: CGFloat = YeetComponent.sheetTopGap
     /// Хэндл 48 × 4 (D8).
@@ -111,10 +133,33 @@ private struct YeetPanelMinHeightKey: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
 
-extension EnvironmentValues {
+private struct YeetPanelBottomInsetKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+private struct YeetPanelBottomGapKey: EnvironmentKey {
+    static let defaultValue: CGFloat = YeetSpace.s20
+}
+
+public extension EnvironmentValues {
+    /// Нижний отступ панели сверх зазора `yeetPanelBottomGap` — зона, под которую панель уходит: нижняя безопасная зона
+    /// у `YeetDetailsScreen` без закреплённого низа (Garderob P-0030.69), зона нижней навигации у дока, который лежит
+    /// под ней одной панелью (Garderob P-0030.77). Подложка панели тянется на эту зону, содержимое — над ней.
+    var yeetPanelBottomInset: CGFloat {
+        get { self[YeetPanelBottomInsetKey.self] }
+        set { self[YeetPanelBottomInsetKey.self] = newValue }
+    }
+
+    /// Зазор от содержимого панели до её низа (или до зоны `yeetPanelBottomInset`). По умолчанию 20 — футер и поля
+    /// панели деталей. Док с полем над нижней навигацией (Garderob P-0030.77, кадр `1173:18217`) ставит 8.
+    var yeetPanelBottomGap: CGFloat {
+        get { self[YeetPanelBottomGapKey.self] }
+        set { self[YeetPanelBottomGapKey.self] = newValue }
+    }
+
     /// Наименьшая высота панели (`YeetSheet(type: .panel)`) — фон и тень панели покрывают её целиком. Задаёт
     /// `YeetDetailsScreen`: панель деталей не короче видимой области, иначе под коротким содержимым была пустота.
-    var yeetPanelMinHeight: CGFloat {
+    internal var yeetPanelMinHeight: CGFloat {
         get { self[YeetPanelMinHeightKey.self] }
         set { self[YeetPanelMinHeightKey.self] = newValue }
     }
@@ -345,10 +390,14 @@ public struct YeetSheet<Content: View>: View {
     private let onClose: (() -> Void)?
     private let label: String?
     private let handle: Bool?
+    /// Блок панели НАД заголовком (Garderob P-0030.91): хэндл → 20 → блок → 24 → заголовок. Только `type: .panel`.
+    private let header: AnyView?
     private let content: Content
 
     @Environment(\.yeetOverlayLayer) private var layer
     @Environment(\.yeetPanelMinHeight) private var panelMinHeight
+    @Environment(\.yeetPanelBottomInset) private var panelBottomInset
+    @Environment(\.yeetPanelBottomGap) private var panelBottomGap
     @State private var registration = UUID()
 
     /// - Parameters:
@@ -357,6 +406,8 @@ public struct YeetSheet<Content: View>: View {
     ///     В слое `.yeetOverlay` крестик, свайп, тап по затемнению и «escape» закрывают одним путём и вызывают `onClose` один раз.
     ///   - label: имя для VoiceOver, если у шторки нет заголовка (шторка источника фото, D10).
     ///   - handle: показывать хэндл (Figma: sheet · Show Handle). По умолчанию — да, если нет крестика.
+    ///   - header: блок панели над заголовком (только `.panel`, Garderob P-0030.91): решение по фото — первым под хэндлом,
+    ///     заголовок под ним через 24. `nil` — как было.
     public init(
         title: String? = nil,
         description: String? = nil,
@@ -365,8 +416,10 @@ public struct YeetSheet<Content: View>: View {
         onClose: (() -> Void)? = nil,
         label: String? = nil,
         handle: Bool? = nil,
+        header: AnyView? = nil,
         @ViewBuilder content: () -> Content
     ) {
+        self.header = header
         self.title = title
         self.description = description
         self.type = type
@@ -439,11 +492,18 @@ public struct YeetSheet<Content: View>: View {
         return showHandle ? YeetSpace.s20 : 0
     }
 
+    /// От блока над заголовком (`header`) до заголовка панели.
+    static var headerGap: CGFloat { YeetSpace.s24 }
+
+    /// Нижний отступ панели: зазор до низа + зона под панелью.
+    static func panelBottomPadding(gap: CGFloat, inset: CGFloat) -> CGFloat { gap + inset }
+
     /// Панель: хэндл → 20 → заголовок H2 → 16 (описание → 20) → контент → 20 → футер; во всю ширину, 32 сверху, с тенью.
     private var panel: some View {
         VStack(alignment: .leading, spacing: 0) {
             if showHandle { YeetSheetHandle() }
-            if hasHead { head.padding(.top, showHandle ? YeetSpace.s20 : 0) }
+            if let header { header.padding(.top, showHandle ? YeetSpace.s20 : 0) }
+            if hasHead { head.padding(.top, header != nil ? Self.headerGap : (showHandle ? YeetSpace.s20 : 0)) }
             if let description {
                 descriptionText(description).padding(.top, hasHead ? YeetSpace.s12 : 0)
             }
@@ -454,7 +514,7 @@ public struct YeetSheet<Content: View>: View {
         }
         .padding(.top, showHandle ? YeetSpace.s8 : YeetSpace.s20)
         .padding(.horizontal, YeetSpace.screenGutter)
-        .padding(.bottom, YeetSpace.s20)
+        .padding(.bottom, Self.panelBottomPadding(gap: panelBottomGap, inset: panelBottomInset))
         .frame(maxWidth: .infinity, alignment: .leading)
         // До фона: подложка тянется на всю заданную высоту (Garderob P-0030.49, дефект 176).
         .frame(minHeight: panelMinHeight, alignment: .top)
@@ -670,6 +730,14 @@ public extension View {
     }
 }
 
+/// Безопасная зона окна сверху (строка состояния / остров) — граница шторки при клавиатуре (P-0240b).
+enum YeetOverlayWindow {
+    @MainActor static var safeTop: CGFloat {
+        let окна = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        return (окна.first { $0.isKeyWindow } ?? окна.first)?.safeAreaInsets.top ?? 0
+    }
+}
+
 private struct YeetOverlayModifier<Sheet: View>: ViewModifier {
     @Binding var isPresented: Bool
     let dismissOnTap: Bool
@@ -683,6 +751,8 @@ private struct YeetOverlayModifier<Sheet: View>: ViewModifier {
     @State private var sheetHeight: CGFloat = 0
     @State private var pastThreshold = false
     @State private var tracker = YeetVelocityTracker()
+    /// Открыта ли клавиатура (P-0240): её высоту кадр слоя уже учёл — второй раз в отступ она не идёт.
+    @State private var keyboardShown = false
 
     private var threshold: CGFloat { max(sheetHeight, 1) * YeetGesture.swipeDistance }
 
@@ -724,8 +794,12 @@ private struct YeetOverlayModifier<Sheet: View>: ViewModifier {
                                 .accessibilityAction(.escape) { dismiss() }
                                 .onAppear { UIAccessibility.post(notification: .screenChanged, argument: nil) }
                                 .padding(.horizontal, YeetOverlayToken.inset)
-                                .padding(.top, proxy.safeAreaInsets.top + YeetOverlayToken.topGap)
-                                .padding(.bottom, max(YeetOverlayToken.inset, proxy.safeAreaInsets.bottom))
+                                .padding(.top, YeetOverlayToken.topPadding(containerTop: proxy.safeAreaInsets.top,
+                                                                           layerMinY: proxy.frame(in: .global).minY,
+                                                                           windowTop: YeetOverlayWindow.safeTop,
+                                                                           keyboardShown: keyboardShown))
+                                .padding(.bottom, YeetOverlayToken.bottomPadding(safeBottom: proxy.safeAreaInsets.bottom,
+                                                                                 keyboardShown: keyboardShown))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                                 .transition(reduceMotion ? .opacity : .move(edge: .bottom))
                                 .zIndex(1)
@@ -736,6 +810,8 @@ private struct YeetOverlayModifier<Sheet: View>: ViewModifier {
                 }
                 .ignoresSafeArea(.container)
             }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardShown = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardShown = false }
             .onChange(of: isPresented) { presented in
                 if presented {
                     dragOffset = 0

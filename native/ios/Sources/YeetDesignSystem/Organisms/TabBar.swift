@@ -43,11 +43,15 @@ public struct YeetTabBar: View {
     /// - Parameters:
     ///   - initial: буква аккаунта на вкладке «Профиль».
     ///   - onReselect: тап по уже активной вкладке; `nil` — такой тап ничего не делает (как было).
-    public init(active: Binding<YeetTab>, initial: String = "С", onReselect: ((YeetTab) -> Void)? = nil) {
+    ///   - background: заливка капсулы; по умолчанию `tabBarBg`, как было (Garderob I-0255: `.ultraThinMaterial`).
+    public init(active: Binding<YeetTab>, initial: String = "С", background: AnyShapeStyle = AnyShapeStyle(YeetComponent.tabBarBg),
+                onReselect: ((YeetTab) -> Void)? = nil) {
         self._active = active
         self.initial = initial
+        self.background = background
         self.onReselect = onReselect
     }
+    private let background: AnyShapeStyle
 
     public var body: some View {
         HStack(spacing: 3) {
@@ -58,7 +62,7 @@ public struct YeetTabBar: View {
         .padding(YeetSpace.s4)
         .frame(height: 56)
         .frame(maxWidth: .infinity)
-        .background(Capsule().fill(YeetComponent.tabBarBg))
+        .background(Capsule().fill(background))
         .yeetFloatingShadow()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Основная навигация"))
@@ -107,24 +111,39 @@ public struct YeetBottomNav: View {
     private let fab: Bool
     private let onFab: (() -> Void)?
     private let initial: String
+    private let topFade: Bool
+    private let backdrop: Bool
+    private let barBackground: AnyShapeStyle
     private let onReselect: ((YeetTab) -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// Height of the fade band above the bar (iOS only: the React `.y-bottom-nav` has a solid background, no fade).
+    public static let fadeHeight: CGFloat = 40
+
     /// - Parameters:
     ///   - fab: «+» справа (Гардероб, Вишлист).
+    ///   - topFade: fade band of `fadeHeight` above the bar, from clear to `bgCanvas` (default, as before). `false` —
+    ///     no band: the solid `bgCanvas` starts at the top of the bar, as in React (Garderob I-0245).
+    ///   - backdrop: сплошная подложка `bgCanvas` на всю ширину до края экрана (как было). `false` — капсула парит над
+    ///     контентом, прокрутка видна под ней и по бокам (Garderob I-0255).
+    ///   - barBackground: заливка капсулы (`YeetTabBar.background`).
     ///   - onReselect: тап по уже активной вкладке (см. `YeetTabBar`).
     public init(active: Binding<YeetTab>, fab: Bool = false, onFab: (() -> Void)? = nil, initial: String = "С",
-                onReselect: ((YeetTab) -> Void)? = nil) {
+                topFade: Bool = true, backdrop: Bool = true,
+                barBackground: AnyShapeStyle = AnyShapeStyle(YeetComponent.tabBarBg), onReselect: ((YeetTab) -> Void)? = nil) {
         self._active = active
         self.fab = fab
         self.onFab = onFab
         self.initial = initial
+        self.topFade = topFade
+        self.backdrop = backdrop
+        self.barBackground = barBackground
         self.onReselect = onReselect
     }
 
     public var body: some View {
         HStack(spacing: 7) {
-            YeetTabBar(active: $active, initial: initial, onReselect: onReselect)
+            YeetTabBar(active: $active, initial: initial, background: barBackground, onReselect: onReselect)
             if fab {
                 YeetIconButton(icon: .plus, label: "Добавить", variant: .primary, size: .xl, floating: true) { onFab?() }
                     .transition(.scale(scale: 0.4).combined(with: .opacity))
@@ -135,15 +154,17 @@ public struct YeetBottomNav: View {
         .yeetBottomEdgePadding()
         .animation(reduceMotion ? nil : YeetMotion.nav, value: fab)
         .background(alignment: .top) {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [YeetColor.bgCanvas.opacity(0), YeetColor.bgCanvas], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 40)
+            if backdrop { VStack(spacing: 0) {
+                if topFade {
+                    LinearGradient(colors: [YeetColor.bgCanvas.opacity(0), YeetColor.bgCanvas], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Self.fadeHeight)
+                }
                 YeetColor.bgCanvas
             }
-            .padding(.top, -40)
+            .padding(.top, topFade ? -Self.fadeHeight : 0)
             .ignoresSafeArea(edges: .bottom)
             .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            .accessibilityHidden(true) }
         }
     }
 }
