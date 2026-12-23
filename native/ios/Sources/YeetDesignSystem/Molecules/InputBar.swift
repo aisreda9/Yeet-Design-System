@@ -146,7 +146,7 @@ public struct YeetInputBar: View {
                 }
                 .buttonStyle(.plain)
                 .padding(-12)
-                .accessibilityLabel(Text("Очистить"))
+                .accessibilityLabel(Text(String(localized: "Очистить", bundle: .module)))
             }
             if let send {
                 sendButton(send)

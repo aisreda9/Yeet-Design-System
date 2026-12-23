@@ -24,10 +24,10 @@ public struct YeetSnackbar<Content: View>: View {
                 .yeetText(YeetType.body)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let onUndo {
-                iconButton(.undo, label: "Отменить", action: onUndo)
+                iconButton(.undo, label: String(localized: "Отменить", bundle: .module), action: onUndo)
             }
             if let onClose {
-                iconButton(.cross, label: "Закрыть", action: onClose)
+                iconButton(.cross, label: String(localized: "Закрыть", bundle: .module), action: onClose)
             }
         }
         .padding(.horizontal, YeetSpace.s20)

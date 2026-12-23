@@ -64,7 +64,7 @@ public struct YeetCropFrame<Photo: View>: View {
     public init(
         rect: Binding<YeetCropRect>,
         onChange: ((YeetCropRect) -> Void)? = nil,
-        hint: String? = "Перемещай и масштабируй рамку",
+        hint: String? = YeetDefaultText.cropHint,
         minSide: CGFloat = 64,
         @ViewBuilder photo: () -> Photo
     ) {
@@ -80,7 +80,7 @@ public struct YeetCropFrame<Photo: View>: View {
     public init(
         defaultRect: YeetCropRect = .default,
         onChange: ((YeetCropRect) -> Void)? = nil,
-        hint: String? = "Перемещай и масштабируй рамку",
+        hint: String? = YeetDefaultText.cropHint,
         minSide: CGFloat = 64,
         @ViewBuilder photo: () -> Photo
     ) {
@@ -171,8 +171,8 @@ public struct YeetCropFrame<Photo: View>: View {
                     .onEnded { _ in start = nil }
             )
             .accessibilityElement()
-            .accessibilityLabel(Text("Рамка обрезки"))
-            .accessibilityValue(Text("\(percent(rect.width)) × \(percent(rect.height)) % фото"))
+            .accessibilityLabel(Text(String(localized: "Рамка обрезки", bundle: .module)))
+            .accessibilityValue(Text(String(localized: "\(percent(rect.width)) × \(percent(rect.height)) % фото", bundle: .module)))
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment: set(rect.scaled(1.05), size: size)
@@ -180,10 +180,10 @@ public struct YeetCropFrame<Photo: View>: View {
                 @unknown default: break
                 }
             }
-            .accessibilityAction(named: Text("Сдвинуть вверх")) { nudge(dx: 0, dy: -20, size: size) }
-            .accessibilityAction(named: Text("Сдвинуть вниз")) { nudge(dx: 0, dy: 20, size: size) }
-            .accessibilityAction(named: Text("Сдвинуть влево")) { nudge(dx: -20, dy: 0, size: size) }
-            .accessibilityAction(named: Text("Сдвинуть вправо")) { nudge(dx: 20, dy: 0, size: size) }
+            .accessibilityAction(named: Text(String(localized: "Сдвинуть вверх", bundle: .module))) { nudge(dx: 0, dy: -20, size: size) }
+            .accessibilityAction(named: Text(String(localized: "Сдвинуть вниз", bundle: .module))) { nudge(dx: 0, dy: 20, size: size) }
+            .accessibilityAction(named: Text(String(localized: "Сдвинуть влево", bundle: .module))) { nudge(dx: -20, dy: 0, size: size) }
+            .accessibilityAction(named: Text(String(localized: "Сдвинуть вправо", bundle: .module))) { nudge(dx: 20, dy: 0, size: size) }
     }
 
     /// Угол: 0 — левый верхний, 1 — правый верхний, 2 — правый нижний, 3 — левый нижний. Видимый уголок 32, зона захвата 44.

@@ -17,8 +17,8 @@ public enum YeetPhotoSource: String, CaseIterable, Identifiable {
 
     var defaultLabel: String {
         switch self {
-        case .camera: return "Сделать\nфото"
-        case .gallery: return "Выбрать\nиз галереи"
+        case .camera: return String(localized: "Сделать\nфото", bundle: .module)
+        case .gallery: return String(localized: "Выбрать\nиз галереи", bundle: .module)
         }
     }
 }

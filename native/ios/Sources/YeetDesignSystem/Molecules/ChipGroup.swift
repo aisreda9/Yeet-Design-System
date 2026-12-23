@@ -96,7 +96,7 @@ public struct YeetChipButton: View {
                 }
                 .buttonStyle(YeetPressStyle())
                 .yeetHitArea(width: 32, height: YeetControlSize.s.height)
-                .accessibilityLabel(Text("Удалить: \(chip.label)"))
+                .accessibilityLabel(Text(String(localized: "Удалить: \(chip.label)", bundle: .module)))
             }
         }
         .foregroundStyle(style.foreground)
@@ -147,7 +147,7 @@ public struct YeetChipGroup: View {
         onToggle: ((String) -> Void)? = nil,
         onRemove: ((String) -> Void)? = nil,
         onAdd: (() -> Void)? = nil,
-        addLabel: String = "Добавить",
+        addLabel: String = YeetDefaultText.add,
         onEdit: ((String) -> Void)? = nil,
         onEditDone: ((String) -> Void)? = nil,
         wrap: Bool = false,
@@ -280,7 +280,7 @@ struct YeetChipEditField: View {
         })
     }
 
-    private var name: String { chip.placeholder ?? "Название" }
+    private var name: String { chip.placeholder ?? String(localized: "Название", bundle: .module) }
 
     var body: some View {
         HStack(spacing: chip.dropdown && !chip.removable ? YeetSpace.s8 : 0) {
@@ -309,7 +309,7 @@ struct YeetChipEditField: View {
                 }
                 .buttonStyle(YeetPressStyle())
                 .yeetHitArea(width: 32, height: YeetControlSize.s.height)
-                .accessibilityLabel(Text(text.isEmpty ? "Удалить" : "Удалить: \(text)"))
+                .accessibilityLabel(Text(text.isEmpty ? String(localized: "Удалить", bundle: .module) : String(localized: "Удалить: \(text)", bundle: .module)))
             } else if chip.dropdown {
                 YeetIcon(name: .chevronUpDown, size: 20)
                     .padding(.trailing, YeetSpace.s12)

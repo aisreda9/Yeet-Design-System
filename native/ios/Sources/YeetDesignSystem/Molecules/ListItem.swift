@@ -102,8 +102,8 @@ public struct YeetListItem: View {
 
     private var accessibilityState: Text {
         switch type {
-        case .expandable: return Text(expanded ? "развёрнуто" : "свёрнуто")
-        case .radio: return Text(checked ? "выбрано" : "не выбрано")
+        case .expandable: return Text(expanded ? String(localized: "развёрнуто", bundle: .module) : String(localized: "свёрнуто", bundle: .module))
+        case .radio: return Text(checked ? String(localized: "выбрано", bundle: .module) : String(localized: "не выбрано", bundle: .module))
         case .action: return Text("")
         }
     }

@@ -8,11 +8,11 @@ public enum YeetTab: String, CaseIterable, Identifiable {
 
     public var label: String {
         switch self {
-        case .today: return "Сегодня"
-        case .search: return "Поиск"
-        case .wardrobe: return "Гардероб"
-        case .stylist: return "Стилист"
-        case .profile: return "Профиль"
+        case .today: return String(localized: "Сегодня", bundle: .module)
+        case .search: return String(localized: "Поиск", bundle: .module)
+        case .wardrobe: return String(localized: "Гардероб", bundle: .module)
+        case .stylist: return String(localized: "Стилист", bundle: .module)
+        case .profile: return String(localized: "Профиль", bundle: .module)
         }
     }
 
@@ -65,7 +65,7 @@ public struct YeetTabBar: View {
         .background(Capsule().fill(background))
         .yeetFloatingShadow()
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Основная навигация"))
+        .accessibilityLabel(Text(String(localized: "Основная навигация", bundle: .module)))
     }
 
     private func tabButton(_ tab: YeetTab) -> some View {
@@ -145,7 +145,7 @@ public struct YeetBottomNav: View {
         HStack(spacing: 7) {
             YeetTabBar(active: $active, initial: initial, background: barBackground, onReselect: onReselect)
             if fab {
-                YeetIconButton(icon: .plus, label: "Добавить", variant: .primary, size: .xl, floating: true) { onFab?() }
+                YeetIconButton(icon: .plus, label: String(localized: "Добавить", bundle: .module), variant: .primary, size: .xl, floating: true) { onFab?() }
                     .transition(.scale(scale: 0.4).combined(with: .opacity))
             }
         }

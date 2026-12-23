@@ -121,7 +121,7 @@ public struct YeetItemSlot<Data: RandomAccessCollection, Card: View>: View where
             .contentShape(Rectangle())
             .simultaneousGesture(rowDrag, including: count > 1 ? .all : .subviews)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text(count > 1 ? "\(title): \(index + 1) из \(count)" : title))
+            .accessibilityLabel(Text(count > 1 ? String(localized: "\(title): \(index + 1) из \(count)", bundle: .module) : title))
             .accessibilityScrollAction { edge in
                 switch edge {
                 case .trailing, .bottom: go(index + 1)
@@ -139,7 +139,7 @@ public struct YeetItemSlot<Data: RandomAccessCollection, Card: View>: View where
 
     /// «+»: карточка той же ширины без фона, кнопка L в 21 от её края; в пустой секции — по центру.
     private func addCard(_ action: @escaping () -> Void) -> some View {
-        YeetIconButton(icon: .plus, label: addLabel ?? "Добавить: \(title.lowercased())", size: .l, action: action)
+        YeetIconButton(icon: .plus, label: addLabel ?? String(localized: "Добавить: \(title.lowercased())", bundle: .module), size: .l, action: action)
             .padding(.leading, count == 0 ? 0 : 21)
             .frame(width: Self.cardWidth, alignment: count == 0 ? .center : .leading)
             .frame(minHeight: Self.cardWidth * 172 / 173, maxHeight: .infinity)

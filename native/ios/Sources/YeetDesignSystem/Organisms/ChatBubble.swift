@@ -85,7 +85,7 @@ public struct YeetChatBubble: View {
             if !own { Spacer(minLength: 0) }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text((own ? "Ты: " : "Стилист: ") + text))
+        .accessibilityLabel(Text(own ? String(localized: "Ты: \(text)", bundle: .module) : String(localized: "Стилист: \(text)", bundle: .module)))
     }
 }
 
@@ -119,7 +119,7 @@ public struct YeetTypingIndicator: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Стилист печатает"))
+        .accessibilityLabel(Text(String(localized: "Стилист печатает", bundle: .module)))
         .task(id: reduceMotion) {
             guard !reduceMotion else { return }
             while !Task.isCancelled {

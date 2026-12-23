@@ -54,7 +54,7 @@ public struct YeetOutfitThumbnail<Media: View>: View {
             .contentShape(shape)
         }
         .buttonStyle(YeetPressStyle(scale: YeetGesture.pressScaleCard))
-        .accessibilityLabel(Text("Открыть образ"))
+        .accessibilityLabel(Text(String(localized: "Открыть образ", bundle: .module)))
     }
 }
 

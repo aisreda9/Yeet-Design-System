@@ -67,16 +67,16 @@ public struct YeetAccountCard: View {
             }
             .buttonStyle(YeetPressStyle(scale: YeetGesture.pressScaleCard))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Переключиться на \(account.name)"))
+            .accessibilityLabel(Text(String(localized: "Переключиться на \(account.name)", bundle: .module)))
             .accessibilityAddTraits(.isButton)
         } else {
             card {
                 HStack(spacing: YeetSpace.s4) {
                     if kind == .current {
-                        action(.edit, label: "Редактировать профиль", onEdit)
-                        action(.settings, label: "Настройки", onSettings)
+                        action(.edit, label: String(localized: "Редактировать профиль", bundle: .module), onEdit)
+                        action(.settings, label: String(localized: "Настройки", bundle: .module), onSettings)
                     } else {
-                        action(.logOut, label: "Выйти", onSignOut)
+                        action(.logOut, label: String(localized: "Выйти", bundle: .module), onSignOut)
                     }
                 }
             }
@@ -133,9 +133,9 @@ public struct YeetAvatarStack: View {
             .buttonStyle(YeetPressStyle())
             .yeetHitArea(height: 40)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Аккаунты: \(accounts.map(\.name).joined(separator: ", "))"))
+            .accessibilityLabel(Text(String(localized: "Аккаунты: \(accounts.map(\.name).joined(separator: ", "))", bundle: .module)))
             .accessibilityAddTraits(.isButton)
-            YeetIconButton(icon: .plus, label: "Добавить аккаунт", variant: .tertiary, size: .s) { onAdd?() }
+            YeetIconButton(icon: .plus, label: String(localized: "Добавить аккаунт", bundle: .module), variant: .tertiary, size: .s) { onAdd?() }
                 .overlay(ring.allowsHitTesting(false))
         }
     }

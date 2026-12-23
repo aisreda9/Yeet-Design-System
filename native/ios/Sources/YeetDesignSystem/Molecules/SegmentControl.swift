@@ -113,7 +113,7 @@ public struct YeetSegmentControl: View {
         .yeetHitArea(height: size.height - 8, maxSideSlop: 2) // половина зазора 4: соседние сегменты не делят зону
         .accessibilityLabel(Text(segment.label ?? segment.value))
         .accessibilityAddTraits(active ? [.isSelected] : [])
-        .accessibilityHint(Text("\(position) из \(segments.count)"))
+        .accessibilityHint(Text(String(localized: "\(position) из \(segments.count)", bundle: .module)))
     }
 }
 

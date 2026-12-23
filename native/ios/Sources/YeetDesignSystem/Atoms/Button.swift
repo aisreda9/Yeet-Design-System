@@ -108,7 +108,7 @@ public struct YeetButton<Label: View>: View {
         fullWidth: Bool = false,
         floating: Bool = false,
         isLoading: Bool = false,
-        loadingLabel: String = "Загрузка",
+        loadingLabel: String = YeetDefaultText.loading,
         action: @escaping () -> Void,
         @ViewBuilder label: () -> Label
     ) {
@@ -169,7 +169,7 @@ public extension YeetButton where Label == Text {
         fullWidth: Bool = false,
         floating: Bool = false,
         isLoading: Bool = false,
-        loadingLabel: String = "Загрузка",
+        loadingLabel: String = YeetDefaultText.loading,
         action: @escaping () -> Void
     ) {
         self.init(variant: variant, size: size, leftIcon: leftIcon, rightIcon: rightIcon, fullWidth: fullWidth, floating: floating, isLoading: isLoading, loadingLabel: loadingLabel, action: action) {
@@ -248,7 +248,7 @@ public struct YeetIconButton: View {
         floating: Bool = false,
         decorative: Bool = false,
         isLoading: Bool = false,
-        loadingLabel: String = "Загрузка",
+        loadingLabel: String = YeetDefaultText.loading,
         action: @escaping () -> Void = {}
     ) {
         self.icon = icon

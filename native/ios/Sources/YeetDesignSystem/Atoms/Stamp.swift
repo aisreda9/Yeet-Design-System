@@ -118,7 +118,7 @@ public struct YeetStamp: View {
         .buttonStyle(YeetPressStyle(scale: YeetGesture.pressScaleStamp))
         .yeetHitArea(height: tone.side)
         .animation(reduceMotion ? nil : YeetMotion.stamp, value: done)
-        .accessibilityLabel(Text(done ? "Отменить: \(label)" : label))
+        .accessibilityLabel(Text(done ? String(localized: "Отменить: \(label)", bundle: .module) : label))
         .accessibilityAddTraits(done ? [.isSelected] : [])
         .onChange(of: done) { isDone in
             guard isDone else { return }

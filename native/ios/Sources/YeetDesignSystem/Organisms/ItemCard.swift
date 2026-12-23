@@ -22,13 +22,13 @@ public enum YeetGarment: String, CaseIterable, Identifiable {
 
     public var title: String {
         switch self {
-        case .top: return "Верх"
-        case .bottom: return "Низ"
-        case .outerwear: return "Верхняя одежда"
-        case .shoe: return "Обувь"
-        case .accessories: return "Аксессуары"
-        case .container: return "Сумка"
-        case .dress: return "Платье"
+        case .top: return String(localized: "Верх", bundle: .module)
+        case .bottom: return String(localized: "Низ", bundle: .module)
+        case .outerwear: return String(localized: "Верхняя одежда", bundle: .module)
+        case .shoe: return String(localized: "Обувь", bundle: .module)
+        case .accessories: return String(localized: "Аксессуары", bundle: .module)
+        case .container: return String(localized: "Сумка", bundle: .module)
+        case .dress: return String(localized: "Платье", bundle: .module)
         }
     }
 }
@@ -164,7 +164,7 @@ public struct YeetItemCard<Media: View>: View {
     }
 
     private var accessibilityText: String {
-        [name ?? kind.title, discount.map { "скидка \($0)" }, label].compactMap { $0 }.joined(separator: ", ")
+        [name ?? kind.title, discount.map { String(localized: "скидка \($0)", bundle: .module) }, label].compactMap { $0 }.joined(separator: ", ")
     }
 
     private var shape: RoundedRectangle {
@@ -237,7 +237,7 @@ public struct YeetItemCard<Media: View>: View {
                 }
                 .buttonStyle(.plain)
                 .padding(YeetSpace.s4)
-                .accessibilityLabel(Text("Убрать: \(accessibilityText)"))
+                .accessibilityLabel(Text(String(localized: "Убрать: \(accessibilityText)", bundle: .module)))
             }
         } else {
             card

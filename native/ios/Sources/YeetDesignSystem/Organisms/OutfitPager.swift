@@ -126,7 +126,7 @@ public struct YeetOutfitPager: View {
         stamp: AnyView? = nil,
         skip: AnyView? = nil,
         disabled: Bool = false,
-        label: String = "Образы",
+        label: String = YeetDefaultText.outfits,
         loop: Bool = false,
         trailing: AnyView? = nil,
         page: CGFloat? = nil,
@@ -169,7 +169,7 @@ public struct YeetOutfitPager: View {
         stamp: AnyView? = nil,
         skip: AnyView? = nil,
         disabled: Bool = false,
-        label: String = "Образы",
+        label: String = YeetDefaultText.outfits,
         loop: Bool = false,
         trailing: AnyView? = nil,
         page: CGFloat? = nil,
@@ -324,7 +324,7 @@ public struct YeetOutfitPager: View {
                     .overlay(alignment: .topLeading) { if current { slots(side: side) } }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(label))
-                    .accessibilityValue(Text("\(k + 1) из \(looks.count)" + (look.name.map { ": \($0)" } ?? "")))
+                    .accessibilityValue(Text(String(localized: "\(k + 1) из \(looks.count)", bundle: .module) + (look.name.map { ": \($0)" } ?? "")))
                     .accessibilityAddTraits(current && onClick != nil ? .isButton : [])
                     .accessibilityAction { if current, !disabled { onClick?(k) } }
                     .accessibilityAdjustableAction { direction in
@@ -422,7 +422,7 @@ public struct YeetOutfitPager: View {
             .allowsHitTesting(neighbour || current)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(label))
-            .accessibilityValue(Text("\(k + 1) из \(looks.count)" + (look.name.map { ": \($0)" } ?? "")))
+            .accessibilityValue(Text(String(localized: "\(k + 1) из \(looks.count)", bundle: .module) + (look.name.map { ": \($0)" } ?? "")))
             .accessibilityAddTraits(current && onClick != nil ? .isButton : [])
             .accessibilityAction { if current, !disabled { onClick?(k) } }
             .accessibilityAdjustableAction { direction in
@@ -602,7 +602,7 @@ public struct YeetOutfitPager: View {
         }
         if next != index {
             onIndexChange?(next)
-            UIAccessibility.post(notification: .announcement, argument: "Образ \(next + 1) из \(looks.count)" + (looks[next].name.map { ": \($0)" } ?? ""))
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "Образ \(next + 1) из \(looks.count)", bundle: .module) + (looks[next].name.map { ": \($0)" } ?? ""))
         }
     }
 
@@ -616,7 +616,7 @@ public struct YeetOutfitPager: View {
         if changed {
             onIndexChange?(next)
             if next < looks.count {
-                UIAccessibility.post(notification: .announcement, argument: "Образ \(next + 1) из \(looks.count)" + (looks[next].name.map { ": \($0)" } ?? ""))
+                UIAccessibility.post(notification: .announcement, argument: String(localized: "Образ \(next + 1) из \(looks.count)", bundle: .module) + (looks[next].name.map { ": \($0)" } ?? ""))
             }
         }
     }
