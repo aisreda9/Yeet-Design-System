@@ -135,7 +135,7 @@ public struct YeetOutfitCollage<Footer: View>: View {
         }
         .clipShape(shape)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(label.map { "Образ: \($0)" } ?? "Образ"))
+        .accessibilityLabel(Text(label.map { String(localized: "Образ: \($0)", bundle: .module) } ?? String(localized: "Образ", bundle: .module)))
     }
 }
 

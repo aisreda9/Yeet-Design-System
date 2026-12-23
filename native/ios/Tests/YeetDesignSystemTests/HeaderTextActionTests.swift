@@ -20,7 +20,7 @@ final class HeaderBackOptionalTests: XCTestCase {
         let т = try String(contentsOf: корень.appendingPathComponent("Sources/YeetDesignSystem/Organisms/Header.swift"), encoding: .utf8)
         let назад = try XCTUnwrap(т.range(of: "private func back("))
         let тело = т[назад.upperBound...].prefix(700)
-        XCTAssertTrue(тело.contains("if let onBack {\n                YeetIconButton(icon: .chevronLeft, label: \"Назад\") { onBack() }"),
+        XCTAssertTrue(тело.contains("if let onBack {\n                YeetIconButton(icon: .chevronLeft, label: String(localized: \"Назад\", bundle: .module)) { onBack() }"),
                       "«‹» шапки back рисуется без onBack")
     }
 }

@@ -472,7 +472,7 @@ public struct YeetSheet<Content: View>: View {
             Spacer(minLength: 0)
             if let close {
                 // Кнопка 40 с отступом −8: иконка на 20 от края, по центру строки заголовка
-                YeetIconButton(icon: .cross, label: "Закрыть", variant: .ghost, size: .s, action: close)
+                YeetIconButton(icon: .cross, label: String(localized: "Закрыть", bundle: .module), variant: .ghost, size: .s, action: close)
                     .padding(-8)
             }
         }

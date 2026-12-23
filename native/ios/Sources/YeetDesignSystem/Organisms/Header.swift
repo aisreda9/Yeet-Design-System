@@ -46,7 +46,7 @@ public enum YeetHeaderType {
     /// `onSubmit` — клавиша «Найти» на клавиатуре; `onPhotoSearch` — кнопка «Поиск по фото» справа;
     /// `onFilterToggle` — нажатие на фильтр, приходит `id` чипса (`value` или `label`), как `onToggle` у `YeetChipGroup`.
     /// В React у `Header` таких колбэков пока нет (#15); без них шапка ведёт себя как раньше.
-    case search(query: Binding<String>, placeholder: String = "Уточните текстом", onBack: (() -> Void)? = nil, filters: [YeetChip] = [],
+    case search(query: Binding<String>, placeholder: String = YeetDefaultText.refineByText, onBack: (() -> Void)? = nil, filters: [YeetChip] = [],
                 onSubmit: (() -> Void)? = nil, onPhotoSearch: (() -> Void)? = nil, onFilterToggle: ((String) -> Void)? = nil)
 }
 
@@ -141,7 +141,7 @@ public struct YeetHeader: View {
 
     private func bar(title: String?, titleChip: String?, titleChipSub: String?, center: AnyView?, onBack: (() -> Void)?, actions: [YeetHeaderAction]) -> some View {
         HStack(spacing: YeetSpace.s8) {
-            YeetIconButton(icon: .chevronLeft, label: "Назад") { onBack?() }
+            YeetIconButton(icon: .chevronLeft, label: String(localized: "Назад", bundle: .module)) { onBack?() }
                 .frame(maxWidth: .infinity, alignment: .leading)
             barCenter(title: title, titleChip: titleChip, titleChipSub: titleChipSub, center: center)
                 .layoutPriority(1)
@@ -193,7 +193,7 @@ public struct YeetHeader: View {
             // Без `onBack` «‹» нет (Garderob P-0030.84.1: «Первый образ» — вещь уже на сервере, назад вести нельзя);
             // ряд 48 и действие справа остаются.
             if let onBack {
-                YeetIconButton(icon: .chevronLeft, label: "Назад") { onBack() }
+                YeetIconButton(icon: .chevronLeft, label: String(localized: "Назад", bundle: .module)) { onBack() }
             }
             Spacer(minLength: 0)
             if let textAction {
@@ -223,8 +223,8 @@ public struct YeetHeader: View {
             placeholder: placeholder,
             value: query,
             fieldIcon: .search,
-            leading: YeetBarAction(icon: .chevronLeft, label: "Назад", onClick: onBack),
-            trailing: YeetBarAction(icon: .imageAdd, label: "Поиск по фото", onClick: onPhotoSearch)
+            leading: YeetBarAction(icon: .chevronLeft, label: String(localized: "Назад", bundle: .module), onClick: onBack),
+            trailing: YeetBarAction(icon: .imageAdd, label: String(localized: "Поиск по фото", bundle: .module), onClick: onPhotoSearch)
         )
         .submitting(onSubmit)
         if !filters.isEmpty {

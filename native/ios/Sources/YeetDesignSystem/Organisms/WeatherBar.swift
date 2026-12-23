@@ -59,7 +59,7 @@ public struct YeetWeatherBar: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(Text("Погода, ") + Text(подписьДоступности))
+            .accessibilityLabel(Text(String(localized: "Погода, ", bundle: .module)) + Text(подписьДоступности))
 
             switch content {
             case let .calm(_, icon, temperature, _), let .alert(_, _, icon, temperature):
@@ -90,7 +90,7 @@ public struct YeetWeatherBar: View {
                 }
                 .buttonStyle(.plain)
                 .yeetHitArea(width: 20, height: 20)
-                .accessibilityLabel(Text("Закрыть погоду"))
+                .accessibilityLabel(Text(String(localized: "Закрыть погоду", bundle: .module)))
             }
         }
         .accessibilityElement(children: .contain)

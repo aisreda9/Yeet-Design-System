@@ -46,7 +46,7 @@ public struct YeetFormField<Content: View>: View {
     private var errorText: String? { error.flatMap { $0.isEmpty ? nil : $0 } }
 
     private var hint: String {
-        [errorText, description, required ? "Обязательное поле" : nil].compactMap { $0 }.joined(separator: ". ")
+        [errorText, description, required ? String(localized: "Обязательное поле", bundle: .module) : nil].compactMap { $0 }.joined(separator: ". ")
     }
 
     public var body: some View {

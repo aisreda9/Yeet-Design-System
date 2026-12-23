@@ -173,7 +173,7 @@ public struct YeetField: View {
                 }
                 .buttonStyle(YeetPressStyle())
                 .yeetHitArea(height: 20)
-                .accessibilityLabel(Text(revealed ? "Скрыть пароль" : "Показать пароль"))
+                .accessibilityLabel(Text(revealed ? String(localized: "Скрыть пароль", bundle: .module) : String(localized: "Показать пароль", bundle: .module)))
             } else if let trailingIcon {
                 trailing(trailingIcon)
             }
@@ -219,10 +219,10 @@ public struct YeetField: View {
 
     private static func trailingLabel(_ icon: YeetIconName) -> String {
         switch icon {
-        case .eye: return "Показать пароль"
-        case .eyeOff: return "Скрыть пароль"
-        case .externalLink: return "Открыть"
-        case .chevronUpDown: return "Выбрать"
+        case .eye: return String(localized: "Показать пароль", bundle: .module)
+        case .eyeOff: return String(localized: "Скрыть пароль", bundle: .module)
+        case .externalLink: return String(localized: "Открыть", bundle: .module)
+        case .chevronUpDown: return String(localized: "Выбрать", bundle: .module)
         default: return icon.rawValue
         }
     }

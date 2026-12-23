@@ -91,7 +91,7 @@ public struct YeetDetailsScreen<Media: View, Content: View>: View {
     public init(
         title: String? = nil,
         titleChip: String? = nil,
-        actions: [YeetHeaderAction] = [YeetHeaderAction(icon: .more, label: "Ещё")],
+        actions: [YeetHeaderAction] = [YeetHeaderAction(icon: .more, label: YeetDefaultText.more)],
         onBack: (() -> Void)? = nil,
         thumb: AnyView? = nil,
         bottom: AnyView? = nil,

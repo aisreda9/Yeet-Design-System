@@ -46,7 +46,7 @@ public struct YeetStylistPromptCard: View {
         Button { onClick?() } label: { card }
             .buttonStyle(YeetPressStyle(scale: YeetGesture.pressScaleCard, dimsWhenDisabled: false))
             .disabled(soon)
-            .accessibilityLabel(Text(soon ? "\(title) — скоро" : title))
+            .accessibilityLabel(Text(soon ? String(localized: "\(title) — скоро", bundle: .module) : title))
             .accessibilityHint(Text(soon ? "" : (description ?? "").replacingOccurrences(of: "\n", with: " ")))
     }
 
@@ -99,7 +99,7 @@ public struct YeetStylistPromptCard: View {
             .padding(YeetSpace.s20)
             .frame(maxWidth: .infinity, alignment: .leading)
             if soon {
-                YeetBadge("Скоро", variant: .muted)
+                YeetBadge(String(localized: "Скоро", bundle: .module), variant: .muted)
                     .padding(YeetSpace.s20)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             }

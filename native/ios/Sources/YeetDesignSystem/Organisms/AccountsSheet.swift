@@ -27,13 +27,13 @@ public struct YeetAccountsSheet: View {
 
     public var body: some View {
         if let current = accounts.first {
-            YeetSheet(title: "Аккаунты") {
+            YeetSheet(title: String(localized: "Аккаунты", bundle: .module)) {
                 VStack(spacing: YeetSpace.s8) {
                     YeetAccountCard(account: current, kind: .current, onEdit: onEdit, onSettings: onSettings)
                     ForEach(accounts.dropFirst()) { account in
                         YeetAccountCard(account: account, kind: .other, onClick: { onSwitch?(account.id) })
                     }
-                    YeetButton("Добавить аккаунт", variant: .tertiary, size: .l, fullWidth: true) { onAdd?() }
+                    YeetButton(String(localized: "Добавить аккаунт", bundle: .module), variant: .tertiary, size: .l, fullWidth: true) { onAdd?() }
                 }
             }
         }

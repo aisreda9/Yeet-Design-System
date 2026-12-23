@@ -6,6 +6,7 @@ import PackageDescription
 
 let package = Package(
     name: "YeetDesignSystem",
+    defaultLocalization: "ru",
     platforms: [.iOS(.v16)],
     products: [
         .library(name: "YeetDesignSystem", targets: ["YeetDesignSystem"]),
